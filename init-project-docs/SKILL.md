@@ -25,7 +25,7 @@ bundled script is Python 3, standard library only.
 | `--issues` | `docs/ISSUES.md` | Open bugs, defects, and gaps (`ISS-NNN` entries). |
 | `--notes` | `docs/NOTES.md` | Verified gotchas, invariants, and operational quirks. |
 | `--runbook` | `docs/RUNBOOK.md` | Repeatable operator procedures (`RUN-NNN` entries). |
-| `--tech-debt` | `docs/TECH_DEBT.md` | Verified technical debt ledger (`DEBT-YYYY-NNN` entries). |
+| `--tech-debt` | `docs/TECH_DEBT.md` | Verified technical debt ledger (`DEBT-NNN` entries). |
 | `--tools` | `docs/TOOLS.md` | Inventory of standalone helper scripts in `tools/`. |
 
 The same run also registers the processed docs in the root `AGENTS.md` (step 4).
@@ -98,12 +98,11 @@ authoritative.
   qualifies (for example, leave `## Open` empty in ISSUES.md and `_No tools registered._` in
   TOOLS.md).
 - **Existing docs**: rewrite the preserved content into the conforming layout. **Preserve entry IDs —
-  `ADR-NNN`, `ISS-NNN`, `RUN-NNN`, and `DEBT-YYYY-NNN` are permanent and never renumbered — plus
+  `ADR-NNN`, `ISS-NNN`, `RUN-NNN`, and `DEBT-NNN` are permanent and never renumbered — plus
   facts, dates, and evidence.** Restructure only the format (for example, an ad-hoc bug list becomes
   `### ISS-NNN` entries with Symptom / Where flagged / Cause / Suggested fix).
-- Fill placeholders: set the GLOSSARY H1 and overview sentence for *this* project, the TECH_DEBT
-  `**Last Updated:**` date and `**Stacks:**` value, and CHANGELOG reference links when the
-  repository URL is known.
+- Fill placeholders: set the GLOSSARY H1 and overview sentence for *this* project, and CHANGELOG
+  reference links when the repository URL is known.
 - Complete the AGENTS.md skeleton if one was created: fill the overview placeholder and add the
   project's conventions and workflows.
 
@@ -114,7 +113,7 @@ Check each doc against its guide's hard rules before finishing, for example:
 - ISSUES.md keeps `## Open` present at all times and has no `## Closed` or `## Resolved` section.
 - DECISIONS.md and RUNBOOK.md keep a single H1 and a maintained `## Entries` index table with
   working anchors.
-- TECH_DEBT.md keeps its four `##` sections in order, with Summary counts matching the ledger.
+- TECH_DEBT.md keeps its two `##` sections in order.
 - TOOLS.md lists entries strictly alphabetically using the `` **`<file>`** — summary `` format.
 - CHANGELOG.md groups bullets under the six `###` categories, omitting empty ones.
 - AGENTS.md lists exactly the processed docs under the Project Docs section and its other content
