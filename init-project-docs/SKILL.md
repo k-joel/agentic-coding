@@ -20,7 +20,7 @@ bundled script is Python 3, standard library only.
 |---|---|---|
 | `--arch` | `docs/ARCH.md` | Live, as-built architecture reference: topology, data flows, components. |
 | `--changelog` | `docs/CHANGELOG.md` | Reverse-chronological record of notable user-visible changes (Keep a Changelog). |
-| `--decisions` | `docs/DECISIONS.md` | Architecture decision records: why structural choices exist (`ADR-NNN` entries). |
+| `--decisions` | `docs/DECISIONS.md` | Current architecture decision records: why active structural choices exist (`ADR-NNN` entries). |
 | `--glossary` | `docs/GLOSSARY.md` | Canonical project vocabulary; rejected aliases under `_Avoid_`. |
 | `--issues` | `docs/ISSUES.md` | Open bugs, defects, and gaps (`ISS-NNN` entries). |
 | `--notes` | `docs/NOTES.md` | Verified gotchas, invariants, and operational quirks. |
@@ -97,10 +97,12 @@ authoritative.
   history before writing; never invent facts. Keep the empty-state scaffold wherever nothing
   qualifies (for example, leave `## Open` empty in ISSUES.md and `_No tools registered._` in
   TOOLS.md).
-- **Existing docs**: rewrite the preserved content into the conforming layout. **Preserve entry IDs —
-  `ADR-NNN`, `ISS-NNN`, `RUN-NNN`, and `DEBT-NNN` are permanent and never renumbered — plus
-  facts, dates, and evidence.** Restructure only the format (for example, an ad-hoc bug list becomes
-  `### ISS-NNN` entries with Symptom / Where flagged / Cause / Suggested fix).
+- **Existing docs**: rewrite the preserved content into the conforming layout. **Preserve entry IDs
+  (`ISS-NNN`, `RUN-NNN`, and `DEBT-NNN` are permanent and never renumbered), plus facts, dates, and
+  evidence.** Restructure only the format (for example, an ad-hoc bug list becomes `### ISS-NNN`
+  entries with Symptom / Where flagged / Cause / Suggested fix); for `DECISIONS.md`, keep only
+  valid, current decisions (drop deprecated, rejected, and proposed entries, omit `**Status**`, and
+  renumber `ADR-NNN` if needed).
 - Fill placeholders: set the GLOSSARY H1 and overview sentence for *this* project, and CHANGELOG
   reference links when the repository URL is known.
 - Complete the AGENTS.md skeleton if one was created: fill the overview placeholder and add the
@@ -112,7 +114,7 @@ Check each doc against its guide's hard rules before finishing, for example:
 
 - ISSUES.md keeps `## Open` present at all times and has no `## Closed` or `## Resolved` section.
 - DECISIONS.md and RUNBOOK.md keep a single H1 and a maintained `## Entries` index table with
-  working anchors.
+  working anchors; DECISIONS.md contains only current, accepted ADRs with no `**Status**` line.
 - TECH_DEBT.md keeps its two `##` sections in order.
 - TOOLS.md lists entries strictly alphabetically using the `` **`<file>`** — summary `` format.
 - CHANGELOG.md groups bullets under the six `###` categories, omitting empty ones.

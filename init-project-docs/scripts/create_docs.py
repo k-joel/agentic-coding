@@ -411,34 +411,40 @@ EXAMPLE LAYOUT (4-SPACE INDENTED)
 """
 HEADER_DECISIONS = r"""# Architecture Decision Records
 
-Concise record of architecturally significant choices made in this project—capturing the context, decision, and trade-offs behind non-obvious structure and dependencies. Read the relevant entry before modifying or reverting established behavior.
+Concise record of current, architecturally significant choices in this project—capturing the context, decision, and trade-offs behind non-obvious structure and dependencies. Read the relevant entry before modifying or reverting established behavior.
 
 <!--
 DECISIONS.md MAINTENANCE GUIDE (FOR AGENTS & CONTRIBUTORS)
 
 PURPOSE & SCOPE
-- Canonical, single-file log of architecturally significant decisions for future
-  engineers and autonomous agents.
-- Explains *why* structural, dependency, and cross-cutting design choices exist.
-- NOT a changelog, task/issue tracker, release note, API doc, or how-to guide.
+- Canonical, single-file reference of current, accepted architectural decisions
+  for future engineers and autonomous agents.
+- Explains *why* active structural, dependency, and cross-cutting design choices
+  exist.
+- NOT a historical archive, changelog, task/issue tracker, release note, API doc,
+  or how-to guide.
 
 UPDATE TRIGGERS
 Update `docs/DECISIONS.md` before ending a session or finalizing a change whenever you:
 - Introduce, swap, or retire a technology, framework, protocol, or design pattern.
 - Make a structural choice that constrains multiple modules or is costly to reverse.
-- Accept or reject a `Proposed` ADR.
-- Supersede or deprecate an existing ADR (update BOTH the new and old entries,
-  plus the summary index table).
-Draft entries before or alongside implementation—never leave decisions undocumented.
+- Supersede an existing ADR (overwrite it in place with the new decision and
+  update its `## Entries` row).
+- Deprecate an existing ADR (delete the entry and its `## Entries` row).
+Record decisions alongside implementation—never leave active choices
+undocumented or invalid entries behind.
 
 INCLUSION / EXCLUSION CRITERIA
 INCLUDE:
-- Framework, library, or runtime adoption/removal.
-- Data storage, schema paradigm, caching, or state-management architecture.
+- Active framework, library, or runtime choices.
+- Current data storage, schema paradigm, caching, or state-management architecture.
 - Public API, IPC, or integration contracts and concurrency/deployment models.
 - Security, authentication, or boundary rules and non-obvious constraints.
 
 EXCLUDE:
+- Proposed, rejected, deprecated, or historical superseded decisions (history
+  belongs in git; note rejected alternatives briefly in `### Context` only when
+  needed to justify the active choice).
 - Routine bug fixes, patch/minor version bumps, or dependency hygiene.
 - Local implementation details, variable naming, or behavior-preserving refactors.
 - Trivial config/lint tweaks, temporary workarounds, or unmade hypotheticals.
@@ -448,14 +454,15 @@ STRUCTURE & FORMATTING
   (per MADR / markdownlint MD025).
 - Summary Index Table: Maintain `| ADR | Decision |` under `## Entries`
   in ascending numeric order. Every row must link to its section anchor
-  (`[NNN](#adr-nnn-yyy-mm-dd-kebab-case-title)`).
+  (`[NNN](#adr-nnn-yyyy-mm-dd-kebab-case-title)`).
 - Numbering: Use 3-digit zero-padded IDs (`ADR-001`, `ADR-002`, ...; expand to
-  4 digits only past `999`). IDs are permanent; never reuse or renumber them.
+  4 digits only past `999`). Deleted IDs may be reused or remaining entries
+  renumbered (update `## Entries` and any cross-links if renumbering).
 - Entry Heading: `## ADR-NNN (YYYY-MM-DD): <Short Descriptive Title>` (H2 so
-  file keeps one H1). The date is the creation date and never changes,
-  keeping index anchors stable.
-- Required Metadata (immediately below the entry heading):
-    **Status**: Proposed | Accepted | Rejected | Deprecated | Superseded by ADR-NNN
+  file keeps one H1). Use the decision's current effective date and update
+  it—along with the `## Entries` anchor—whenever an entry is superseded.
+- Do NOT include a `**Status**` line—every entry in this file is current and
+  accepted.
 - Required Subsections (exact names and H3 level, in order):
     ### Context
     ### Decision
@@ -465,7 +472,8 @@ STRUCTURE & FORMATTING
     **Bad**: <Real trade-offs, costs, or limitations.>
     **Mitigations**: <Guardrails or follow-up actions; omit ONLY if none apply.>
 - Never omit `### Context`, `### Decision`, `### Consequences`, `**Good**:`, or
-  `**Bad**:`. Keep entries in ascending numeric order (`ADR-001` .. `ADR-NNN`).
+  `**Bad**:`. Keep only valid, current entries in ascending numeric order
+  (`ADR-001` .. `ADR-NNN`).
 
 QUALITY & STYLE RULES
 - Tense & Tone: Neutral, factual, concise (~15-25 lines per entry). Use past
@@ -477,22 +485,24 @@ QUALITY & STYLE RULES
 - Cross-Links: Reference related decisions inline as `ADR-NNN` (e.g., `see ADR-002`).
 
 LIFECYCLE & WORKFLOW
-- Add: Append the new entry at the end of the file with the next `ADR-NNN` and
-  add its matching row to the summary index table.
-- Promote / Reject: Transition `**Status**` (`Proposed` -> `Accepted` or
-  `Rejected`). Keep `Rejected` entries so dead ends are not retried.
-- Clarify: Only typo or wording fixes that preserve meaning are allowed on an
-  `Accepted` entry. Never silently change the substance of an `Accepted` ADR.
-- Supersede / Deprecate (Preserve History): Never delete old entries. To replace
-  an `Accepted` decision, append a new `ADR-MMM` citing `ADR-NNN`, then update
-  the old entry's `**Status**` to `Superseded by ADR-MMM` (or `Deprecated` if
-  retired without replacement).
+- Add: Append the new accepted entry at the end of the file with the next
+  `ADR-NNN` (or reuse a freed ID) and add its matching row to `## Entries`.
+- Clarify: Edit wording or details in place to keep an active entry accurate.
+- Supersede: Update/overwrite the superseded `ADR-NNN` entry in place—updating
+  its `(YYYY-MM-DD)` date, title, `### Context`, `### Decision`, and
+  `### Consequences`, plus its matching row and anchor in `## Entries`—so only
+  the current decision remains.
+- Deprecate: Delete retired entries whose decision no longer applies, remove
+  their rows from `## Entries`, and clean up any stale cross-links (reusing
+  freed IDs or renumbering remaining entries as needed).
 
 ANTI-PATTERNS
-- Editing an `Accepted` ADR to say the opposite instead of writing a new ADR.
-- Deleting `Deprecated`, `Rejected`, or `Superseded` entries, or renumbering IDs.
-- Adding extra H1 (`#`) headings, skipping metadata fields, or forgetting to
-  update the top summary index table / anchor links.
+- Retaining `Deprecated`, `Rejected`, `Proposed`, or old `Superseded` entries.
+- Appending a new ADR that contradicts an existing one instead of overwriting
+  the superseded entry in place.
+- Adding extra H1 (`#`) headings, skipping required subsections, or forgetting to
+  update the `## Entries` index table / anchor links (or cross-links after
+  renumbering).
 - Writing `**Bad**: None.` or omitting trade-offs.
 - Recording implementation steps, file diffs, or routine bug fixes as ADRs.
 
@@ -502,13 +512,11 @@ EXAMPLE LAYOUT (4-SPACE INDENTED)
 
     | ADR | Decision |
     |---|---|
-    | [001](#adr-001-yyy-mm-dd-short-descriptive-title) | Short descriptive title |
+    | [001](#adr-001-yyyy-mm-dd-short-descriptive-title) | Short descriptive title |
 
     ---
 
     ## ADR-001 (YYYY-MM-DD): Short Descriptive Title
-
-    **Status**: Accepted
 
     ### Context
 
