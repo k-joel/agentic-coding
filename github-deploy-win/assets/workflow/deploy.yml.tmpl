@@ -1,0 +1,69 @@
+# Template for .github/workflows/deploy.yml
+# Placeholders: <default-branch> <project-name> <port> <health-path> <base-images>
+# <base-images> is a comma-separated list of FROM images, pulled before compose builds.
+# Rendered by the github-deploy-win skill. Do not copy verbatim.
+
+name: Deploy
+
+on:
+  push:
+    branches: [ <default-branch> ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, windows, "<project-name>"]
+    timeout-minutes: 30
+
+    env:
+      PROJECT_NAME: <project-name>
+      APP_PORT: "<port>"
+      HEALTH_PATH: "<health-path>"
+      BASE_IMAGES: "<base-images>"
+      COMPOSE_FILE: deploy/compose.deploy.yml
+      DOCKER_CONFIG: C:\deploy\docker-config
+      CLOUDFLARED_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARED_TUNNEL_TOKEN }}
+      SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Docker Desktop and CLI config
+        shell: powershell
+        run: ./deploy/scripts/setup-docker-and-config.ps1
+
+      - name: Build and deploy container
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
+          foreach ($image in ($env:BASE_IMAGES -split ',' | Where-Object { $_ })) {
+            Write-Output "[$stamp] [PULL] $image"
+            docker pull $image.Trim()
+            if ($LASTEXITCODE -ne 0) { Write-Output "::error::docker pull failed for $image ($LASTEXITCODE)"; exit $LASTEXITCODE }
+          }
+          docker compose -f $env:COMPOSE_FILE up -d --build
+          if ($LASTEXITCODE -ne 0) { Write-Output "::error::compose up failed ($LASTEXITCODE)"; exit $LASTEXITCODE }
+          Write-Output "[$stamp] [DEPLOY] container started"
+          docker image prune -f --filter "until=168h" | Out-Null
+          docker compose -f $env:COMPOSE_FILE ps
+          docker inspect -f "{{.State.Health.Status}} {{json .Mounts}}" $env:PROJECT_NAME
+
+      - name: Cloudflare Tunnel and OpenSSH
+        shell: powershell
+        run: ./deploy/scripts/setup-tunnel-and-ssh.ps1
+
+      - name: Smoke test
+        shell: powershell
+        run: ./deploy/scripts/smoke-test.ps1

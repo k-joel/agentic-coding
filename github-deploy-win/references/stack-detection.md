@@ -141,7 +141,7 @@ Before generating `Dockerfile` and `compose.deploy.yml`, scan the codebase to fi
 
 1. Search route definitions (`routes/`, `app.get(`, `@app.get(`, `urls.py`) for a lightweight `GET` endpoint that returns `200` without auth or side effects, in priority order:
    1. `/health`, `/healthz`, `/ready`, `/api/health`
-   2. A read-only collection endpoint (for example `/items` in `getting-started-app`)
+   2. A read-only collection endpoint (for example `GET /items`, `GET /api/users`)
    3. `/` (root HTML)
 2. Write the `HEALTHCHECK` using the container's built-in runtime so `curl`/`wget` do not need to be installed:
    - **Node 24:**

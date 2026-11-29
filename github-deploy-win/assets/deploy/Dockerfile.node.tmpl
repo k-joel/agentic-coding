@@ -1,0 +1,25 @@
+# Template for deploy/Dockerfile (Node.js)
+# Placeholders: <source-dir> <start-command> <app-port> <health-path> <volume-paths>
+# Remove the deps stage and toolchain install when package.json has no native modules.
+# Remove the mkdir/chown lines when the app mounts no volume.
+
+FROM node:24-bookworm-slim AS deps
+WORKDIR /app
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 make g++ \
+ && rm -rf /var/lib/apt/lists/*
+COPY <source-dir>/package*.json ./
+RUN npm ci --omit=dev --no-audit --no-fund || npm install --omit=dev --no-audit --no-fund
+RUN npm cache clean --force
+
+FROM node:24-bookworm-slim
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY <source-dir>/ ./
+RUN mkdir -p <volume-paths> && chown -R node:node <volume-paths>
+USER node
+EXPOSE <app-port>
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:<app-port><health-path>').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD <start-command>

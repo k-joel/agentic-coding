@@ -1,11 +1,6 @@
 ---
 name: github-deploy-win
-description: >-
-  Automates end-to-end deployment and teardown of web repositories onto a
-  remote Windows 11 host using GitHub Actions self-hosted runners, Docker
-  Desktop, and Cloudflare Tunnel. Use when asked to deploy a repo to a Windows
-  remote with a domain, SSH host, credentials, and Cloudflare tunnel token, or
-  to uninstall a previously deployed repo.
+description: Automates end-to-end deployment and teardown of web repositories onto a remote Windows 11 host using GitHub Actions self-hosted runners, Docker Desktop, and Cloudflare Tunnel. This skill should be used when asked to deploy a repo to a Windows remote given a domain, SSH host, credentials, and Cloudflare tunnel token, or to uninstall a previously deployed repo from that host.
 ---
 
 # GitHub Deploy for Windows 11 (`github-deploy-win`)
@@ -22,7 +17,7 @@ Load these files on demand rather than keeping full tables in memory:
 - `scripts/ssh_preflight.py`: Pre-CI SSH probe and command runner (supports direct IP, `cloudflared` ProxyCommand, and `cloudflared access tcp` + Paramiko fallback).
 - `scripts/render_oneliner.py`: Renders the one-command elevated PowerShell bootstrap fallback for blank Windows 11 hosts.
 - `assets/workflow/deploy.yml.tmpl`: Workflow template copied to `.github/workflows/deploy.yml`.
-- `assets/deploy/`: Compose, Dockerfile, `.dockerignore`, and PowerShell runtime scripts copied into `./deploy/` in the target repository.
+- `assets/deploy/`: Compose, Dockerfile, `.dockerignore`, and PowerShell runtime scripts copied into `./deploy/` in the target repository. `assets/deploy/scripts/uninstall.ps1` performs the host-side teardown for the Uninstall workflow.
 
 ---
 
@@ -87,16 +82,17 @@ Run these steps directly over the verified SSH session as `user` (ignoring benig
    - If missing, outdated, or stale/deleted on GitHub:
      - If `.runner` exists, obtain a removal token (`gh api -X POST repos/<owner>/<repo>/actions/runners/remove-token --jq .token`) and run `.\config.cmd remove --token <remove-token>` inside `C:\deploy\runners\<project-name>` (stopping/removing any orphaned service first if the old registration is already gone).
      - Download `https://github.com/actions/runner/releases/download/v<ver>/actions-runner-win-x64-<ver>.zip` and extract into `C:\deploy\runners\<project-name>`.
-     - Request a registration token (`gh api -X POST repos/<owner>/<repo>/actions/runners/registration-token --jq .token`) and configure unattended:
+     - Request a registration token (`gh api -X POST repos/<owner>/<repo>/actions/runners/registration-token --jq .token`) and configure unattended with the service install flag:
        ```powershell
        .\config.cmd --url https://github.com/<owner>/<repo> `
          --token <reg-token> `
          --name "$env:COMPUTERNAME-<project-name>" `
          --labels "windows,self-hosted,<project-name>" `
          --work _work `
-         --unattended --replace
+         --unattended --replace --runasservice
        ```
-     - Install the service (`.\svc.cmd install`), read the installed service name from `.service`, switch its logon account from `NT AUTHORITY\NETWORK SERVICE` to `.\<user>` with `<pass>` (`sc.exe config "<service-name>" obj= ".\<user>" password= "<pass>"`), and start it (`Start-Service "<service-name>"`).
+       The Windows package ships only `config.cmd` and `run.cmd`; there is no `svc.cmd`. `--runasservice` registers the service and starts it as `NT AUTHORITY\NETWORK SERVICE`.
+     - Read the installed service name from `Get-Service 'actions.runner.*' | Where-Object { $_.Name -like "*<project-name>*" }` (the package also writes it to `.service`), switch its logon account to `.\<user>` with `<pass>` (`sc.exe config "<service-name>" obj= ".\<user>" password= "<pass>"`), then **stop and start** the service. A `sc.exe config` change while the service is running applies to the stored configuration but not to the live process, and any job it runs still sees the machine account `COMPUTERNAME$` until it restarts.
    - Confirm `gh api repos/<owner>/<repo>/actions/runners` shows the new runner with `"status": "online"`.
 
 ### Phase 3: Codebase inspection and repository scaffolding
@@ -113,6 +109,7 @@ Follow `references/stack-detection.md` completely when inspecting the repository
      - Ensure `deploy/Dockerfile` runs `mkdir -p <container-abs-path> && chown -R <uid>:<gid> <container-abs-path>` **before** `USER` so the non-root process can write to the initialized volume.
    - If the app is stateless, omit `volumes:` and log that no output folder was detected.
 3. **Create `./deploy/` and `.github/workflows/deploy.yml`:**
+   - Remove any pre-existing root-level `compose.deploy.yml` or `docker-compose.deploy.yml`. Two Compose files describing the same app produce a second project, a second volume, and a container-name collision. `deploy/compose.deploy.yml` is the single source of truth.
    - Create `./deploy/` in the workspace root and copy/render:
      - `deploy/compose.deploy.yml` with pinned `name: <project-name>`, `image: <project-name>:local`, `container_name: <project-name>`, `restart: unless-stopped`, `ports: ["127.0.0.1:<port>:<port>"]`, `logging:` (`json-file`, `max-size: "10m"`, `max-file: "3"`), and detected `volumes:`.
      - `deploy/Dockerfile` (when generated).
@@ -133,8 +130,9 @@ Follow `references/stack-detection.md` completely when inspecting the repository
 Verify that the pushed `.github/workflows/deploy.yml` executes these steps cleanly on the remote runner, emitting `[YYYY-MM-DD HH:MM:SS] [STEP]` logs and checking `$LASTEXITCODE` on every command:
 
 1. **Docker Desktop install, boot task, and credential-free config (`deploy/scripts/setup-docker-and-config.ps1`):**
-   - If `C:\Program Files\Docker\Docker\resources\bin\docker.exe` is missing, install Docker Desktop silently via `winget install --id Docker.DockerDesktop -e --accept-package-agreements --accept-source-agreements` and add the service user to `docker-users`.
-   - Register (idempotently) the `DockerDesktop-Headless` `AtStartup` scheduled task (`LogonType S4U`, `RunLevel Highest`) executing `docker.exe desktop start --detach` so Docker starts on Windows boot without an interactive login.
+   - Resolve the account with `whoami`, not `$env:USERNAME`. Inside a Windows service session `$env:USERNAME` can resolve to the machine account (`COMPUTERNAME$`), which has no user profile and cannot own a scheduled task.
+   - If `C:\Program Files\Docker\Docker\resources\bin\docker.exe` is missing, install Docker Desktop silently via `winget install --id Docker.DockerDesktop -e --accept-package-agreements --accept-source-agreements` and add the resolved account to `docker-users`.
+   - Register (idempotently) the `DockerDesktop-Headless` `AtStartup` scheduled task (`LogonType S4U`, `RunLevel Highest`) executing `docker.exe desktop start --detach` so Docker starts on Windows boot without an interactive login. Treat a registration failure as a warning rather than a job failure: Docker still starts on demand, and the job must not die over a boot-time nicety.
    - Probe `docker version`; if unreachable, run `docker desktop start --detach` and wait up to 90s. If a brand-new WSL 2 / Docker Desktop install requires a Windows reboot before the daemon can start, emit an explicit diagnostic error (`::error::Docker Desktop requires a server reboot to finish WSL 2 setup`) and exit `1`.
    - Create `C:\deploy\docker-config\config.json` with `{"auths":{},"currentContext":"desktop-linux"}` and copy `$env:USERPROFILE\.docker\contexts` into `C:\deploy\docker-config\contexts` (if not already present), then set `$env:DOCKER_CONFIG = 'C:\deploy\docker-config'`.
 2. **Pull base image, build, and run Compose:**
@@ -168,16 +166,18 @@ Run this workflow only when the user asks to uninstall, remove, or tear down a r
 ### Fixed teardown actions
 
 1. Identify `<owner>/<repo>`, `<project-name>`, and the runner directory `C:\deploy\runners\<project-name>` (plus `deploy/compose.deploy.yml` if present in the repo).
-2. Connect to the remote over SSH as `user` and remove the app container and its local project image **without deleting volumes**:
+2. Connect to the remote over SSH as `user` and remove the app container and its local project image **without deleting volumes**. Run the bundled teardown script, which unregisters the runner from GitHub, deletes its service and directory, and keeps volumes:
    ```powershell
    $env:DOCKER_CONFIG = 'C:\deploy\docker-config'
-   docker compose -p <project-name> down --rmi local
+   $token = gh api -X POST repos/<owner>/<repo>/actions/runners/remove-token --jq .token
+   powershell -NoProfile -File deploy\scripts\uninstall.ps1 -ProjectName <project-name> `
+     -ComposeFile <path-to-compose.deploy.yml> -RunnerDir C:\deploy\runners\<project-name> -RemoveToken $token
    ```
-   (If `deploy/compose.deploy.yml` is unavailable on the server, run `docker rm -f <project-name>` and `docker rmi <project-name>:local` instead. Never pass `-v` automatically.)
-3. Remove the per-repo GitHub Actions runner:
+   When the script is not available, run `docker compose -f <path-to-compose.deploy.yml> -p <project-name> down --rmi local` from a shell that can read the file. A bare `docker compose -p <project-name> down` outside the project directory fails because Compose resolves the file from the current directory. If no Compose file exists on the server, run `docker rm -f <project-name>` and `docker rmi <project-name>:local`. Never pass `-v` automatically.
+3. **When the bundled script cannot run** (no `config.cmd` left, or the folder is already gone):
    - Request a removal token: `gh api -X POST repos/<owner>/<repo>/actions/runners/remove-token --jq .token`.
-   - On the remote inside `C:\deploy\runners\<project-name>`, run `.\config.cmd remove --token <remove-token>` to unregister from GitHub and delete the Windows service cleanly.
-   - If the GitHub registration was already deleted or the repo is inaccessible, read the service name from `C:\deploy\runners\<project-name>\.service`, run `Stop-Service` and `sc.exe delete "<service-name>"`, then delete `C:\deploy\runners\<project-name>`.
+   - On the remote inside `C:\deploy\runners\<project-name>`, run `.\config.cmd remove --token <remove-token>` to unregister from GitHub. It removes `.runner`, `.credentials`, and the Windows service. Do not pass `--unattended`; `remove` rejects it.
+   - If the registration is already gone from GitHub, read the service name from `.service`, run `Stop-Service` and `sc.exe delete "<service-name>"`, delete `C:\deploy\runners\<project-name>`, then delete the orphaned entry with `gh api -X DELETE repos/<owner>/<repo>/actions/runners/<runner-id>`. Deleting the folder alone leaves the runner listed as offline in repository settings.
 4. **Preserve shared host infrastructure (do not modify or delete):**
    - Docker Desktop and `DockerDesktop-Headless` scheduled task
    - `C:\deploy\docker-config`
@@ -186,6 +186,10 @@ Run this workflow only when the user asks to uninstall, remove, or tear down a r
    - Any other repository runners under `C:\deploy\runners\`
 
 ### Confirmation prompts before destructive cleanup
+
+Before step 2, capture any value you will need later:
+
+- **Tunnel token:** an installed `cloudflared` service holds its connector token in the service definition (`HKLM:\SYSTEM\CurrentControlSet\Services\cloudflared` `ImagePath`). If a later install may run on the same host and the token is not stored elsewhere, recover it first and keep it out of logs and files. Removing the service discards the token.
 
 After completing steps 1 through 4, explicitly ask the user before deleting any of these:
 
