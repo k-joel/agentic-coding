@@ -1,6 +1,6 @@
 # Report format
 
-Save the complete report as `<date>-codebase-audit.md`, where `<date>` is the current local date in `YYYY-MM-DD` form. Use the destination rules in `SKILL.md`.
+Save the complete report as `<date>-audit-codebase.md`, where `<date>` is the current local date in `YYYY-MM-DD` form. Use the destination rules in `SKILL.md`.
 
 Use plain English and short, direct sentences. Explain technical terms that a reader new to the repository needs. Keep findings numbered continuously across severity groups so they can be referenced unambiguously. Skip empty severity groups. Include at most 20 main findings, consolidate repeated root causes, and state how many lower-value findings were omitted.
 

@@ -1,6 +1,6 @@
 ---
-name: codebase-audit
-description: Conducts an evidence-grounded, read-only audit of an entire repository across correctness, architecture, performance, duplication, AI code smells, and idiomatic alternatives. This skill should be used for requests such as "audit this codebase", "review the whole repo", or "/codebase-audit", especially when a large repository must be split across module seams for subagent review and a dated Markdown report with prioritized fixes and tracker follow-up is required.
+name: audit-codebase
+description: Conducts an evidence-grounded, read-only audit of an entire repository across correctness, architecture, performance, duplication, AI code smells, and idiomatic alternatives. This skill should be used for requests such as "audit this codebase", "review the whole repo", or "/audit-codebase", especially when a large repository must be split across module seams for subagent review and a dated Markdown report with prioritized fixes and tracker follow-up is required.
 ---
 
 # Codebase audit
@@ -38,12 +38,14 @@ Build a coverage map containing modules, entrypoints, owned files, main flows, t
 
 For a repository small enough to inspect completely within the available context, perform the audit directly. Treat the repository as large when one auditor cannot read all relevant files and trace the main flows within the available context, regardless of raw file count.
 
+If the environment cannot dispatch subagents, audit the same seam-bounded slices sequentially in priority order and record the lack of parallel review as a coverage limitation.
+
 For a large repository:
 
 1. Slice along existing architectural seams, such as deployable packages, domain features, major entrypoint flows, or interface and adapter groups. Do not create arbitrary alphabetical or equal-file-count chunks.
 2. Assign each subagent a non-overlapping owned scope while permitting reads across the seam to verify callers, contracts, and integration behavior. Keep shared infrastructure and cross-cutting flows in a separate integration slice when necessary.
 3. Cover all six audit dimensions in every slice at a depth justified by the code. Add a coordinator-led cross-slice review for dependency direction, circular dependencies, interface mismatches, shared-state races, repeated rules, end-to-end failures, and duplication across slices.
-4. Dispatch independent slice audits in parallel. Read and use [references/subagent-slice-brief.md](references/subagent-slice-brief.md) as the mandatory brief for every subagent. Replace each bracketed placeholder, and supply the repository root, exclusions, and absolute path to the audit checklist alongside the brief.
+4. Dispatch independent slice audits in parallel. Read and use [references/subagent-slice-brief.md](references/subagent-slice-brief.md) as the mandatory brief for every subagent. Replace every bracketed placeholder, including the repository root, exclusions, and absolute path to the audit checklist.
 5. Require the exact output specified in the slice brief. Treat **Cross-Seam Signals** as unverified leads for the coordinator, not as confirmed findings.
 6. Maintain a coverage matrix for all slices. Reconcile their results instead of concatenating them. Deduplicate shared root causes, resolve severity disagreements, and trace cross-module findings at both sides of the interface.
 7. Re-read evidence for every Critical and High finding and for any uncertain finding before inclusion. Never report unverified subagent speculation as fact.
@@ -85,8 +87,8 @@ Use read-only search and inspection commands. Do not format, lint-fix, refactor,
 
 Follow [references/report-format.md](references/report-format.md).
 
-1. Name the report `<date>-codebase-audit.md`, using the current local date in `YYYY-MM-DD` format.
-2. Look for an established project folder for intermediate files, such as `artifacts/` or `temp/`, using repository documentation and existing contents as evidence. Store the report there when such a convention exists. Otherwise store it in the repository root. Do not create a new intermediate directory solely for this report, and do not use dependency or build-output directories.
+1. Name the report `<date>-audit-codebase.md`, using the current local date in `YYYY-MM-DD` format.
+2. Look for an existing `artifacts/` or `.artifacts/` folder, or an established reports or documentation folder, using repository documentation and existing contents as evidence. Store the report there when such a convention exists. Otherwise ask the user where to save it. Do not create a new directory solely for this report, and do not use dependency, build-output, or temporary directories such as `temp/`.
 3. Avoid overwriting an existing report without confirmation. Ask how to proceed if the required path already exists.
 4. Include the executive summary, severity-grouped findings, prioritized action plan, and coverage limitations from the report reference. Use plain, direct language and explain necessary technical terms.
 5. Present the completed report and its saved path. Do not replace the full report with only a chat summary.
