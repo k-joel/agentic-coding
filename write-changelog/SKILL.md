@@ -1,19 +1,18 @@
 ---
 name: write-changelog
-description: Create or update a concise, user-facing CHANGELOG.md following Keep a Changelog. Use when asked to write a changelog from scratch (`init`), append user-relevant changes under Unreleased (`update`), or invoke `/write-changelog`. Inspects the codebase and git history, strips internal developer noise, applies human-writing style, and preserves existing release history on update.
-argument-hint: "<init|update>"
+description: Create or update a concise, user-facing CHANGELOG.md following Keep a Changelog. Use when asked to write or update a changelog, or invoke `/write-changelog`. Automatically creates the changelog when none exists and otherwise appends user-relevant changes under Unreleased. Inspects the codebase and git history, strips internal developer noise, applies human-writing style, and preserves existing release history.
 ---
 
 # Write Changelog
 
 Write a concise, human-readable `CHANGELOG.md` that tells users what changed and why it matters. Ground every claim in the current codebase, shipped behavior, and git history.
 
-Read the mode from the first argument in `$ARGUMENTS`:
+Detect the mode automatically using the [Output file](#output-file) rules:
 
-- `init` — create the changelog from scratch.
-- `update` — append new user-relevant changes to the existing changelog under `Unreleased`.
+- `init` — no changelog exists; create the changelog from scratch.
+- `update` — a changelog exists; append new user-relevant changes to it under `Unreleased`.
 
-If the mode is missing or unclear, ask which mode to use. Ask a concise clarifying question only when a decision cannot be grounded in the repository (for example, ambiguous audience, unclear user impact, or missing changelog during `update`).
+Do not ask the user to choose a mode. Ask a concise clarifying question only when a decision cannot be grounded in the repository (for example, ambiguous audience, unclear user impact, or conflicting changelog locations).
 
 ## Shared rules
 
@@ -104,8 +103,8 @@ Judge changes by what the code does, not by file name or directory. Collapse fix
 
 Create the changelog from scratch.
 
-1. Resolve the output path and check for an existing file:
-   - Follow [Output file](#output-file). If `CHANGELOG.md` already exists, confirm with the user before replacing it, and state that `init` rewrites the file from scratch.
+1. Resolve the output path:
+   - Follow [Output file](#output-file). If a changelog is found at any conventional or documented location, switch to `update` mode instead of creating or replacing a file.
 2. Resolve the release scope and versions:
    - Check repository tags (`git tag`), the tag on `HEAD` or the latest release tag, then manifest files (`package.json`, `pyproject.toml`, `Cargo.toml`, and similar).
    - If tags exist, ask whether to document only the current release or backfill prior tagged releases from history.
@@ -124,7 +123,7 @@ Create the changelog from scratch.
 
 Append new user-relevant changes to the existing changelog under `Unreleased`.
 
-1. Locate and read the entire existing `CHANGELOG.md`. If it does not exist, stop and ask whether to run `init` instead. Capture existing `Unreleased` entries so new additions do not duplicate them.
+1. Locate and read the entire existing `CHANGELOG.md`. Capture existing `Unreleased` entries so new additions do not duplicate them.
 2. Determine the change range automatically:
    - Find the git tag matching the newest released version heading (`v<version>`, `<version>`, or the project's tag pattern). If no tag matches the heading, locate the commit that introduced the heading or ask the user for the baseline. If no release exists yet, use commits and diffs since the last commit that changed the changelog; if that is unavailable or the range is still unclear, ask the user.
    - Inspect git log, diffs, pull-request titles/bodies, and staged or unstaged working-tree changes through the current state.
@@ -140,7 +139,7 @@ Append new user-relevant changes to the existing changelog under `Unreleased`.
 
 ## Verification checklist
 
-- [ ] Correct file location; an existing file was used, and `init` confirmed before overwriting.
+- [ ] Correct file location; an existing file was used for `update`, and `init` ran only when no changelog existed.
 - [ ] `update` modified only the existing file and is strictly append-only under `Unreleased`; no previous release text was changed or lost, and no entries were duplicated.
 - [ ] Keep a Changelog header and structure present; `## [Unreleased]` at top.
 - [ ] `init` uses only `Added` and optional `Highlights` for a single release (or the six categories for backfilled releases), omits initial-release fixes/updates, and uses valid versions and dates or `Unreleased`.

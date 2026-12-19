@@ -2,7 +2,7 @@
 
 A practical guide to maintaining a `CHANGELOG.md`, based on the [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) convention and the [Openchangelog guide to CHANGELOG.md](https://openchangelog.com/blog/changelog-md).
 
-> **Skill precedence:** When this guide is used by the `write-changelog` skill, the rules in `SKILL.md` take precedence. In particular, links are optional and only included when public, working, and conventional; `update` mode is strictly append-only; and `init` overwrite and scope rules apply.
+> **Skill precedence:** When this guide is used by the `write-changelog` skill, the rules in `SKILL.md` take precedence. In particular, links are optional and only included when public, working, and conventional; `update` mode is strictly append-only; and `init` creation and scope rules apply.
 
 ---
 
