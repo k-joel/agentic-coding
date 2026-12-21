@@ -1,6 +1,6 @@
 ---
 name: github-deploy-win
-description: Automates end-to-end deployment and teardown of web repositories onto a remote Windows 11 host using GitHub Actions self-hosted runners, Docker Desktop, and Cloudflare Tunnel. This skill should be used when asked to deploy a repo to a Windows remote given a domain, SSH host, credentials, and Cloudflare tunnel token, or to uninstall a previously deployed repo from that host.
+description: Deploy, redeploy, or uninstall a web repository on a remote Windows 11 host using a per-repo GitHub Actions self-hosted runner, Docker Desktop, Docker Compose named volumes, and a Cloudflare Tunnel. Use this skill when the user wants to deploy, redeploy, or tear down a web app on a remote Windows server, including natural-language requests such as deploying a repository to a Windows machine with a domain, SSH host, credentials, and Cloudflare tunnel token. It handles preflight SSH checks, blank-host bootstrap, runner registration, container scaffolding, secret setup, CI verification, and teardown while preserving shared host infrastructure.
 ---
 
 # GitHub Deploy for Windows 11 (`github-deploy-win`)
@@ -11,7 +11,7 @@ Deploy any web repository to a remote Windows 11 server over Cloudflare Tunnel u
 
 Load these files on demand rather than keeping full tables in memory:
 
-- `references/off-server-setup.md`: Standalone registrar, Cloudflare DNS, Tunnel, Access, and GitHub setup guide. Copy to `./off-server-setup.md` in the workspace root when the user asks how to set up off-server pieces or lacks `cf_token`.
+- `references/off-server-setup.md`: Standalone registrar, Cloudflare DNS, Tunnel, Access, and GitHub setup guide (handed off per the off-server gating rule below).
 - `references/stack-detection.md`: Rules for inspecting existing Dockerfiles, selecting base images, detecting ports and healthchecks, and mapping persistent output volumes.
 - `references/troubleshooting.md`: Log locations and verified fixes for SSH, Windows runner, Docker Desktop, and Cloudflare errors.
 - `scripts/ssh_preflight.py`: Pre-CI SSH probe and command runner (supports direct IP, `cloudflared` ProxyCommand, and `cloudflared access tcp` + Paramiko fallback).
@@ -38,7 +38,7 @@ Follow these gating rules before making any changes:
 
 1. **Off-server handoff:** If the user asks how to set up the domain/Cloudflare side, or does not have `cf_token`, copy `references/off-server-setup.md` to `./off-server-setup.md` in the current workspace root, tell the user to follow it, and stop until they return with `cf_token`.
 2. **Missing inputs:** If any required parameter (`domain`, `ssh`, `user`, `pass`, or `cf_token` for install) is missing, prompt the user for the exact missing values before proceeding.
-3. **Secret hygiene:** Never write `pass`, `cf_token`, or private keys into `./deploy/`, `.github/workflows/deploy.yml`, or any markdown file. Upload `CLOUDFLARED_TUNNEL_TOKEN` and `SSH_PUBLIC_KEY` strictly via `gh secret set`.
+3. **Secret hygiene:** Never write `pass`, `cf_token`, or private keys into `./deploy/`, `.github/workflows/deploy.yml`, or any markdown file. Upload `CLOUDFLARED_TUNNEL_TOKEN` and `SSH_PUBLIC_KEY` strictly via `gh secret set` from stdin, never on the command line.
 4. **Public repository warning:** Inspect the repo with `gh repo view --json nameWithOwner,defaultBranchRef,isPrivate`. If `isPrivate` is `false`, warn the user before proceeding that running an Administrator-privileged self-hosted runner on a public repo introduces remote code execution risk from external workflows or fork PRs, and recommend making the repo private.
 
 ---
@@ -51,6 +51,7 @@ Execute Phases 1 through 5 in order. Log each major check and remote exit code c
 
 1. Verify local tooling in the current workspace:
    - Confirm `git rev-parse --is-inside-work-tree` succeeds and `gh auth status` is authenticated.
+   - Confirm `uv --version` succeeds (or a Python 3.9+ interpreter with `paramiko` is available), since `scripts/*.py` are invoked with `uv run`; install `uv` first if it is missing.
    - Record `<owner>/<repo>`, `<default-branch>`, and derive `<project-name>` (lowercase alphanumeric/hyphen slug of the repo name, used for `C:\deploy\runners\<project-name>`, Compose `name:`, and `container_name:`).
    - Confirm an Ed25519 SSH key exists locally (default `~/.ssh/id_ed25519` and `~/.ssh/id_ed25519.pub`); if absent, generate one with `ssh-keygen -t ed25519 -N "" -f "$HOME/.ssh/id_ed25519"`.
 2. Verify local `cloudflared` when connecting through a Cloudflare Tunnel hostname (`ssh` is not a raw IP):
@@ -75,7 +76,7 @@ Run these steps directly over the verified SSH session as `user` (ignoring benig
 2. **Check and install latest `cloudflared` on the remote host:**
    - Query the installed version (`cloudflared --version` across PATH and `C:\Program Files\cloudflared\cloudflared.exe`) and compare with the latest release tag from `https://api.github.com/repos/cloudflare/cloudflared/releases/latest`.
    - If missing or outdated, install/upgrade via `winget install --id Cloudflare.cloudflared -e --accept-package-agreements --accept-source-agreements` (falling back to downloading `cloudflared-windows-amd64.exe`).
-   - Do not stop or uninstall an active `cloudflared` Windows service during this step if your current SSH connection rides over it; CI reconciles service registration in Phase 4.
+   - Do not stop or uninstall an active `cloudflared` Windows service during this step if the current SSH connection rides over it; CI reconciles service registration in Phase 4.
 3. **Check and install latest per-repo `actions-runner` at `C:\deploy\runners\<project-name>`:**
    - Query `https://api.github.com/repos/actions/runner/releases/latest` for the latest Windows x64 version `<ver>`.
    - Check whether `C:\deploy\runners\<project-name>\.runner` exists and whether `gh api repos/<owner>/<repo>/actions/runners` reports a matching `online` runner for `<project-name>`.
@@ -97,60 +98,36 @@ Run these steps directly over the verified SSH session as `user` (ignoring benig
 
 ### Phase 3: Codebase inspection and repository scaffolding
 
-Follow `references/stack-detection.md` completely when inspecting the repository:
+Follow `references/stack-detection.md` completely for stack detection, existing Dockerfile handling, ports, healthchecks, volumes, and `.dockerignore` placement; the steps below keep only gating rules and order.
 
-1. **Inspect stack, Dockerfile, ports, and healthcheck:**
-   - Check for an existing working app `Dockerfile` (watch out for docs-only Dockerfiles such as MkDocs multi-stage builds or EOL bases like `node:18`). If a valid app `Dockerfile` exists, reference it from `deploy/compose.deploy.yml`; otherwise select the matching template from `assets/deploy/` (`Dockerfile.node.tmpl` using `node:24-bookworm-slim` + `npm`, `Dockerfile.python.tmpl` using `python:3.12-slim`, or `Dockerfile.static.tmpl` using `nginxinc/nginx-unprivileged:alpine`).
-   - Detect the container listen port `<port>` and a reliable `GET` healthcheck path `<health-path>` (`/health`, `/healthz`, `/items`, or `/`).
+1. **Inspect the stack and decide what to preserve:**
+   - If `deploy/compose.deploy.yml` already exists, preserve its user customizations (ports, volumes, project name) unless it is broken or the user asks to regenerate.
+   - Otherwise inspect the repository per `references/stack-detection.md`: reuse a valid app `Dockerfile` without overwriting it, or generate `deploy/Dockerfile` from the matching template in `assets/deploy/`.
 2. **Detect and map persistent output folders (mandatory):**
-   - Scan the codebase for database files (SQLite paths such as `/etc/todos/todo.db`, `./data`, `db.sqlite3`), upload handlers (`multer`, `UploadFile`, `MEDIA_ROOT`), file writes (`fs.writeFile`, `open(..., "w")`), and storage env vars (`DATA_DIR`, `UPLOAD_DIR`, `OUTPUT_DIR`, `DB_PATH`).
-   - For every persistent directory found:
-     - Map a named Docker volume (`<vol-name>:<container-abs-path>`) in `deploy/compose.deploy.yml` (never a Windows `C:\...` bind mount).
-     - Ensure `deploy/Dockerfile` runs `mkdir -p <container-abs-path> && chown -R <uid>:<gid> <container-abs-path>` **before** `USER` so the non-root process can write to the initialized volume.
+   - Map every persistent directory found by the reference scan to a named Docker volume (`<vol-name>:<container-abs-path>`) in `deploy/compose.deploy.yml`; never use a Windows `C:\...` bind mount.
+   - For a generated `deploy/Dockerfile`, run `mkdir -p <container-abs-path> && chown -R <uid>:<gid> <container-abs-path>` **before** `USER` so the non-root process can write to the initialized volume. When reusing an existing Dockerfile, verify its `USER` and volume-path permissions and add a small derived `deploy/Dockerfile` wrapper with the same `mkdir`/`chown` fix before `USER` only if that check fails.
    - If the app is stateless, omit `volumes:` and log that no output folder was detected.
 3. **Create `./deploy/` and `.github/workflows/deploy.yml`:**
-   - Remove any pre-existing root-level `compose.deploy.yml` or `docker-compose.deploy.yml`. Two Compose files describing the same app produce a second project, a second volume, and a container-name collision. `deploy/compose.deploy.yml` is the single source of truth.
-   - Create `./deploy/` in the workspace root and copy/render:
-     - `deploy/compose.deploy.yml` with pinned `name: <project-name>`, `image: <project-name>:local`, `container_name: <project-name>`, `restart: unless-stopped`, `ports: ["127.0.0.1:<port>:<port>"]`, `logging:` (`json-file`, `max-size: "10m"`, `max-file: "3"`), and detected `volumes:`.
-     - `deploy/Dockerfile` (when generated).
-     - `.dockerignore` at the build context root (or `deploy/Dockerfile.dockerignore`) excluding `.git`, `.github`, `deploy/scripts`, `*.md`, `node_modules`, `.venv`, and `.env*`.
-     - `deploy/scripts/setup-docker-and-config.ps1`, `deploy/scripts/setup-tunnel-and-ssh.ps1`, and `deploy/scripts/smoke-test.ps1` from `assets/deploy/scripts/`.
-   - Render `assets/workflow/deploy.yml.tmpl` to `.github/workflows/deploy.yml`:
-     - Trigger on `push` to `[ <default-branch> ]` (`paths-ignore: [ '**.md', 'docs/**' ]`) and `workflow_dispatch`.
-     - Pin `concurrency: { group: deploy-${{ github.ref }}, cancel-in-progress: true }`.
-     - Pin `runs-on: [self-hosted, windows, "<project-name>"]`.
-     - Pin `shell: powershell` on every `run:` step (never `shell: bash`).
-     - Pass `<project-name>`, `<port>`, `<health-path>`, base image(s), and `${{ secrets.CLOUDFLARED_TUNNEL_TOKEN }}` / `${{ secrets.SSH_PUBLIC_KEY }}` to the scripts in `deploy/scripts/`.
+   - Ask for confirmation before removing any pre-existing root-level `compose.deploy.yml` or `docker-compose.deploy.yml`; duplicate Compose files describing the same app produce a second project, a second volume, and a container-name collision, so `deploy/compose.deploy.yml` is the single source of truth.
+   - Render `assets/deploy/compose.deploy.yml.tmpl` to `deploy/compose.deploy.yml` per the reference (pinned project/image/container names, loopback port binding, logging, volumes); leave an existing preserved file alone.
+   - Copy/render into `deploy/`: `Dockerfile` when generated (and any derived wrapper), `.dockerignore` at the build-context root (repository root by default; `deploy/Dockerfile.dockerignore` is a BuildKit-only alternative; the template's `deploy` entry covers `deploy/scripts`), and all four scripts `setup-docker-and-config.ps1`, `setup-tunnel-and-ssh.ps1`, `smoke-test.ps1`, and `uninstall.ps1` from `assets/deploy/scripts/`.
+   - Render `assets/workflow/deploy.yml.tmpl` to `.github/workflows/deploy.yml` with the detected `<project-name>`, `<port>`, `<health-path>`, base image(s), default branch, and secret references, keeping the template's trigger, concurrency, runner labels, and `shell: powershell` settings.
 4. **Upload GitHub Secrets, commit, and push:**
-   - Run `gh secret set CLOUDFLARED_TUNNEL_TOKEN --body "<cf_token>"` and `gh secret set SSH_PUBLIC_KEY --body "<pub-key-line>"`.
-   - Stage `.github/workflows/deploy.yml`, `deploy/`, and `.dockerignore` (if created at root), commit (`chore(deploy): add Windows self-hosted CI/CD deployment`), and `git push` to trigger the workflow immediately.
+   - Set `CLOUDFLARED_TUNNEL_TOKEN` and `SSH_PUBLIC_KEY` with `gh secret set` reading each value from stdin (or stdin redirection) instead of `--body`, so values stay out of command lines and shell history.
+   - Stage `.github/workflows/deploy.yml`, `deploy/`, and root `.dockerignore` (if created), commit (`chore(deploy): add Windows self-hosted CI/CD deployment`), and `git push` to trigger the workflow immediately.
 
 ### Phase 4: In-CI remote setup and container deploy
 
-Verify that the pushed `.github/workflows/deploy.yml` executes these steps cleanly on the remote runner, emitting `[YYYY-MM-DD HH:MM:SS] [STEP]` logs and checking `$LASTEXITCODE` on every command:
+Verify that the pushed `.github/workflows/deploy.yml` completes its four script steps cleanly on the remote runner, emitting timestamped logs and checking exit codes; map any failure against `references/troubleshooting.md`.
 
-1. **Docker Desktop install, boot task, and credential-free config (`deploy/scripts/setup-docker-and-config.ps1`):**
-   - Resolve the account with `whoami`, not `$env:USERNAME`. Inside a Windows service session `$env:USERNAME` can resolve to the machine account (`COMPUTERNAME$`), which has no user profile and cannot own a scheduled task.
-   - If `C:\Program Files\Docker\Docker\resources\bin\docker.exe` is missing, install Docker Desktop silently via `winget install --id Docker.DockerDesktop -e --accept-package-agreements --accept-source-agreements` and add the resolved account to `docker-users`.
-   - Register (idempotently) the `DockerDesktop-Headless` `AtStartup` scheduled task (`LogonType S4U`, `RunLevel Highest`) executing `docker.exe desktop start --detach` so Docker starts on Windows boot without an interactive login. Treat a registration failure as a warning rather than a job failure: Docker still starts on demand, and the job must not die over a boot-time nicety.
-   - Probe `docker version`; if unreachable, run `docker desktop start --detach` and wait up to 90s. If a brand-new WSL 2 / Docker Desktop install requires a Windows reboot before the daemon can start, emit an explicit diagnostic error (`::error::Docker Desktop requires a server reboot to finish WSL 2 setup`) and exit `1`.
-   - Create `C:\deploy\docker-config\config.json` with `{"auths":{},"currentContext":"desktop-linux"}` and copy `$env:USERPROFILE\.docker\contexts` into `C:\deploy\docker-config\contexts` (if not already present), then set `$env:DOCKER_CONFIG = 'C:\deploy\docker-config'`.
-2. **Pull base image, build, and run Compose:**
-   - Run `docker pull <base-image>` explicitly under `$env:DOCKER_CONFIG` for every `FROM` base image so Compose build metadata does not fail.
-   - Run `docker compose -f deploy/compose.deploy.yml up -d --build`.
-   - Run `docker image prune -f --filter "until=168h"`.
-   - Log `docker compose -f deploy/compose.deploy.yml ps` and `docker inspect -f "{{.State.Health.Status}} {{json .Mounts}}" <project-name>`.
-3. **Cloudflare Tunnel and OpenSSH setup (`deploy/scripts/setup-tunnel-and-ssh.ps1`):**
-   - Install `cloudflared` if missing; if `Get-Service cloudflared` is absent, run `cloudflared.exe service install $env:CLOUDFLARED_TUNNEL_TOKEN`, set `Automatic` startup, and configure `sc.exe failure cloudflared reset= 86400 actions= restart/5000/restart/5000/restart/5000`.
-   - Ensure `OpenSSH.Server~~~~0.0.1.0` is installed, `sshd` is `Automatic` and `Running`, and the inbound TCP 22 firewall rule exists.
-   - Append `$env:SSH_PUBLIC_KEY` (trimmed, single unquoted line, deduplicated) to `C:\ProgramData\ssh\administrators_authorized_keys`, apply strict `icacls` (`Administrators:F`, `SYSTEM:F`, `/inheritance:r`, `/setowner "Administrators"`), and restart `sshd`.
-4. **Local smoke test (`deploy/scripts/smoke-test.ps1`):**
-   - Poll `http://127.0.0.1:<port><health-path>` for up to 30 seconds expecting HTTP `200`.
-   - On failure, dump `docker compose -f deploy/compose.deploy.yml logs --tail 100`, `docker ps -a`, `docker inspect <project-name>`, and `Get-Service cloudflared, sshd`, then exit `1`.
+1. `deploy/scripts/setup-docker-and-config.ps1`: resolves the real service account with `whoami`, installs Docker Desktop if missing, registers the `DockerDesktop-Headless` boot task (non-fatal warning on failure), starts the daemon, and writes the credential-free `C:\deploy\docker-config` config. If the daemon does not start within 90s, the script emits `::error::Docker Desktop daemon did not start within 90s. A fresh WSL 2 install can require a server reboot to finish initialization.` and exits `1`.
+2. Workflow build step: pulls every `FROM` base image under `$env:DOCKER_CONFIG`, runs `docker compose -f deploy/compose.deploy.yml up -d --build`, prunes old images, and logs `docker compose ps` / `docker inspect` health and mounts.
+3. `deploy/scripts/setup-tunnel-and-ssh.ps1`: reconciles the `cloudflared` service (installing with `CLOUDFLARED_TUNNEL_TOKEN` only when absent) and `sshd`, ensures the inbound TCP 22 firewall rule, and merges the SSH public key into `C:\ProgramData\ssh\administrators_authorized_keys` with strict ACLs.
+4. `deploy/scripts/smoke-test.ps1`: polls `http://127.0.0.1:<port><health-path>` for HTTP `200`; on failure it dumps compose logs, `docker ps -a`, `docker inspect`, and `cloudflared`/`sshd` status, then exits `1`.
 
 ### Phase 5: Live domain verification and completion gate
 
-Do not stop when `git push` finishes. Complete all three checks before declaring success:
+Do not stop when `git push` finishes. Complete these checks and the closing summary before declaring success:
 
 1. Monitor the workflow run (`gh run watch <run-id> --repo <owner>/<repo> --exit-status`). If it fails, inspect `gh run view <run-id> --log-failed` and `references/troubleshooting.md`, fix the cause, and re-run.
 2. Probe the public site externally (`Invoke-WebRequest "https://<domain>" -UseBasicParsing` or `curl -I`) and confirm HTTP `200` (and expected `301` redirect if `www.<domain>` redirects to root). If Cloudflare returns `502`/`504` or `1033`/`530`, diagnose using `references/troubleshooting.md`.
@@ -174,10 +151,10 @@ Run this workflow only when the user asks to uninstall, remove, or tear down a r
      -ComposeFile <path-to-compose.deploy.yml> -RunnerDir C:\deploy\runners\<project-name> -RemoveToken $token
    ```
    When the script is not available, run `docker compose -f <path-to-compose.deploy.yml> -p <project-name> down --rmi local` from a shell that can read the file. A bare `docker compose -p <project-name> down` outside the project directory fails because Compose resolves the file from the current directory. If no Compose file exists on the server, run `docker rm -f <project-name>` and `docker rmi <project-name>:local`. Never pass `-v` automatically.
-3. **When the bundled script cannot run** (no `config.cmd` left, or the folder is already gone):
-   - Request a removal token: `gh api -X POST repos/<owner>/<repo>/actions/runners/remove-token --jq .token`.
-   - On the remote inside `C:\deploy\runners\<project-name>`, run `.\config.cmd remove --token <remove-token>` to unregister from GitHub. It removes `.runner`, `.credentials`, and the Windows service. Do not pass `--unattended`; `remove` rejects it.
-   - If the registration is already gone from GitHub, read the service name from `.service`, run `Stop-Service` and `sc.exe delete "<service-name>"`, delete `C:\deploy\runners\<project-name>`, then delete the orphaned entry with `gh api -X DELETE repos/<owner>/<repo>/actions/runners/<runner-id>`. Deleting the folder alone leaves the runner listed as offline in repository settings.
+3. **When the bundled script cannot run**, select the matching case:
+   - **Runner folder and `config.cmd` exist on the remote:** request a removal token (`gh api -X POST repos/<owner>/<repo>/actions/runners/remove-token --jq .token`) and run `.\config.cmd remove --token <remove-token>` inside `C:\deploy\runners\<project-name>` to unregister from GitHub. It removes `.runner`, `.credentials`, and the Windows service. Do not pass `--unattended`; `remove` rejects it.
+   - **Runner folder exists but `config.cmd` is gone:** if GitHub still lists the runner, find its id from `gh api repos/<owner>/<repo>/actions/runners` (for example filter `.runners[]` on a name containing `<project-name>`) and unregister it with `gh api -X DELETE repos/<owner>/<repo>/actions/runners/<runner-id>`. Read the service name from `.service` (or `Get-Service 'actions.runner.*'`), run `Stop-Service` and `sc.exe delete "<service-name>"`, then delete `C:\deploy\runners\<project-name>`. Deleting the folder alone leaves the runner listed as offline in repository settings.
+   - **Runner folder is already gone:** if GitHub still lists the runner, resolve its `<runner-id>` from `gh api repos/<owner>/<repo>/actions/runners` and remove it with `gh api -X DELETE repos/<owner>/<repo>/actions/runners/<runner-id>`; no local service or folder commands are possible.
 4. **Preserve shared host infrastructure (do not modify or delete):**
    - Docker Desktop and `DockerDesktop-Headless` scheduled task
    - `C:\deploy\docker-config`
@@ -186,10 +163,6 @@ Run this workflow only when the user asks to uninstall, remove, or tear down a r
    - Any other repository runners under `C:\deploy\runners\`
 
 ### Confirmation prompts before destructive cleanup
-
-Before step 2, capture any value you will need later:
-
-- **Tunnel token:** an installed `cloudflared` service holds its connector token in the service definition (`HKLM:\SYSTEM\CurrentControlSet\Services\cloudflared` `ImagePath`). If a later install may run on the same host and the token is not stored elsewhere, recover it first and keep it out of logs and files. Removing the service discards the token.
 
 After completing steps 1 through 4, explicitly ask the user before deleting any of these:
 

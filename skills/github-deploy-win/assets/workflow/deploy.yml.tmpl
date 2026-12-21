@@ -32,8 +32,6 @@ jobs:
       BASE_IMAGES: "<base-images>"
       COMPOSE_FILE: deploy/compose.deploy.yml
       DOCKER_CONFIG: C:\deploy\docker-config
-      CLOUDFLARED_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARED_TUNNEL_TOKEN }}
-      SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
 
     steps:
       - name: Checkout
@@ -62,6 +60,9 @@ jobs:
 
       - name: Cloudflare Tunnel and OpenSSH
         shell: powershell
+        env:
+          CLOUDFLARED_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARED_TUNNEL_TOKEN }}
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
         run: ./deploy/scripts/setup-tunnel-and-ssh.ps1
 
       - name: Smoke test

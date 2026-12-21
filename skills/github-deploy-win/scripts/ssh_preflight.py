@@ -15,7 +15,7 @@ Usage:
   uv run ssh_preflight.py exec --host <host> --user <user> --command "<powershell>"
   uv run ssh_preflight.py probe --host <ssh-host> --tunnel --user <user> --password <pass>
 
-Exit codes: 0 success, 2 host unreachable, 3 remote command failed.
+Exit codes: 0 success, 2 host unreachable, 3 remote command failed, 4 authentication failed.
 """
 
 import argparse
@@ -47,9 +47,11 @@ def fail(message, code=2):
     sys.exit(code)
 
 
-def wait_for_port(host, port, timeout=30):
+def wait_for_port(host, port, timeout=30, process=None):
     deadline = time.time() + timeout
     while time.time() < deadline:
+        if process is not None and process.poll() is not None:
+            return False
         try:
             with socket.create_connection((host, port), timeout=2):
                 return True
@@ -73,7 +75,10 @@ def start_tunnel(host, local_port):
     process = subprocess.Popen(
         args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0
     )
-    if not wait_for_port("127.0.0.1", local_port, timeout=45):
+    if not wait_for_port("127.0.0.1", local_port, timeout=45, process=process):
+        exit_code = process.poll()
+        if exit_code is not None:
+            fail(f"cloudflared access tcp exited with code {exit_code} before opening 127.0.0.1:{local_port}")
         process.terminate()
         fail(f"cloudflared access tcp did not open 127.0.0.1:{local_port} for {host}")
     return process
@@ -83,6 +88,8 @@ def connect(host, port, user, password, key_path):
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     errors = []
+    auth_failures = 0
+    conn_failures = 0
 
     if key_path and os.path.exists(key_path):
         try:
@@ -98,8 +105,10 @@ def connect(host, port, user, password, key_path):
             return client, "key"
         except paramiko.AuthenticationException:
             errors.append("key rejected")
+            auth_failures += 1
         except Exception as exc:  # noqa: BLE001
             errors.append(f"key error: {exc}")
+            conn_failures += 1
 
     if password:
         try:
@@ -115,10 +124,19 @@ def connect(host, port, user, password, key_path):
             return client, "password"
         except paramiko.AuthenticationException:
             errors.append("password rejected")
+            auth_failures += 1
         except Exception as exc:  # noqa: BLE001
             errors.append(f"password error: {exc}")
+            conn_failures += 1
 
-    fail("unable to authenticate: " + "; ".join(errors) if errors else "no credential supplied")
+    detail = "; ".join(errors) if errors else "no credential supplied"
+    if auth_failures and not conn_failures:
+        fail(f"authentication failed: {detail}", code=4)
+    if conn_failures and not auth_failures:
+        fail(f"host unreachable: {detail}", code=2)
+    if errors:
+        fail(f"connection and authentication failed: {detail}", code=2)
+    fail(f"authentication failed: {detail}", code=4)
 
 
 def run(client, command):

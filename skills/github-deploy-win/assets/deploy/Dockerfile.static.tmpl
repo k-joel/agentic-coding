@@ -1,6 +1,8 @@
 # Template for deploy/Dockerfile (static site)
 # Placeholders: <source-dir> <app-port> <health-path>
 # The unprivileged nginx image runs as non-root and listens on 8080.
+# For an SPA, point <source-dir> at the built output (for example dist/ or build/)
+# or build it in a Node stage first as described in references/stack-detection.md.
 
 FROM nginxinc/nginx-unprivileged:alpine
 

@@ -10,7 +10,7 @@ Inspect the repository root (and one level deep, such as `app/`, `src/`, `server
 2. **Existing `Dockerfile`:** Inspect before generating a new one.
    - Check whether the `Dockerfile` actually builds the web app. Watch out for tutorial/monorepo traps such as upstream `docker/getting-started`, whose root `Dockerfile` builds a Python/MkDocs docs site while the real Node app lives in `app/`.
    - Check base image health: reject or warn on EOL bases (for example `node:12`, `node:18`, Debian `stretch`), and prefer `deploy/Dockerfile` if the root `Dockerfile` targets docs or fails on modern runtimes.
-   - If a valid app `Dockerfile` exists at the repo root, reference it from `deploy/compose.deploy.yml` with `context: ..` and `dockerfile: Dockerfile`. Do not overwrite an existing working `Dockerfile`.
+   - If a valid app `Dockerfile` exists at the repo root, reference it from `deploy/compose.deploy.yml` with `context: ..` and `dockerfile: Dockerfile`. Do not overwrite an existing working `Dockerfile`; if mounted volumes need an ownership fix for its `USER`, use the derived wrapper described in section 4.
 3. **No usable app `Dockerfile`:** Detect the stack below and write `deploy/Dockerfile` from the matching template in `assets/deploy/`.
 
 ---
@@ -123,13 +123,14 @@ Before generating `Dockerfile` and `compose.deploy.yml`, scan the codebase to fi
        todos:
      ```
    - Because `name: <project-slug>` is pinned, Docker creates `<project-slug>_<volume-key>` consistently across CI and manual runs.
-4. **Enforce ownership in `deploy/Dockerfile` before `USER`:**
+4. **Enforce ownership before `USER`:**
    - Docker populates a brand-new named volume with the directory permissions present in the image at that path.
-   - Always include:
+   - For a generated `deploy/Dockerfile`, always include:
      ```dockerfile
      RUN mkdir -p <container_path> && chown -R <app_user>:<app_group> <container_path>
      ```
      **before** the `USER <app_user>` instruction. Without this, the non-root process fails with `EACCES` or `SQLITE_CANTOPEN` when writing to the volume.
+   - When reusing an existing app `Dockerfile`, verify that its `USER` can write every mounted path. If it cannot, add a small derived `deploy/Dockerfile` that extends the existing image (build the existing Dockerfile as an intermediate image or copy its stages) and applies the same `mkdir`/`chown` fix before `USER`; never overwrite the root `Dockerfile`.
 5. **Use named volumes, never Windows host bind mounts:**
    - On Docker Desktop (WSL 2), named volumes live inside the WSL 2 `ext4` filesystem, where POSIX file locking and permissions work properly for SQLite and Node/Python apps. Windows bind mounts (`C:\...`) cross the `9P`/`drvfs` boundary and break file locking and Unix permissions.
 6. **If the app is stateless:**
@@ -165,9 +166,9 @@ Before generating `Dockerfile` and `compose.deploy.yml`, scan the codebase to fi
 
 ## 6. `.dockerignore` and Compose baseline
 
-Always copy `assets/deploy/.dockerignore.tmpl` to `deploy/.dockerignore` (or repo root `.dockerignore` when `build.context` is `..`, since Docker reads `.dockerignore` from the **build context root**).
+Always copy `assets/deploy/.dockerignore.tmpl` to the **build-context root**—by default the repository root `.dockerignore` (Docker reads `.dockerignore` from the `build.context` directory with both the classic builder and BuildKit). `deploy/Dockerfile.dockerignore` is a BuildKit-only alternative; `deploy/.dockerignore` is not read when `build.context` is `..`.
 
-**Critical context rule:** Docker reads `.dockerignore` from the `build.context` directory (or `<dockerfile>.dockerignore` with BuildKit). When `deploy/compose.deploy.yml` sets `build.context: ..` and `dockerfile: deploy/Dockerfile`, place `.dockerignore` at the repository root (or create `deploy/Dockerfile.dockerignore`) so `.git`, `.github`, `node_modules`, `deploy/scripts`, and `*.md` are excluded from the build context.
+**Critical context rule:** When `deploy/compose.deploy.yml` sets `build.context: ..` and `dockerfile: deploy/Dockerfile`, place `.dockerignore` at the repository root (or create `deploy/Dockerfile.dockerignore` for BuildKit) so `.git`, `.github`, `node_modules`, `deploy` (including `deploy/scripts`), and `*.md` are excluded from the build context.
 
 Every `deploy/compose.deploy.yml` must also pin:
 - `name: <project-slug>`

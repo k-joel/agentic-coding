@@ -1,7 +1,23 @@
 # Template for deploy/Dockerfile (Node.js)
 # Placeholders: <source-dir> <start-command> <app-port> <health-path> <volume-paths>
+# Optional build placeholders: <build-command> (when using the build stage below)
 # Remove the deps stage and toolchain install when package.json has no native modules.
 # Remove the mkdir/chown lines when the app mounts no volume.
+
+# Optional build stage: uncomment and adapt when the app needs `npm run build`
+# (TypeScript/NestJS, Next.js, or a Vite/CRA SPA). The runtime stage must copy the
+# built output (for example `COPY --from=build /app/dist ./dist`), or a static SPA
+# with no Node server copies it into nginxinc/nginx-unprivileged:alpine as
+# described in references/stack-detection.md.
+# FROM node:24-bookworm-slim AS build
+# WORKDIR /app
+# RUN apt-get update \
+#  && apt-get install -y --no-install-recommends python3 make g++ \
+#  && rm -rf /var/lib/apt/lists/*
+# COPY <source-dir>/package*.json ./
+# RUN npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+# COPY <source-dir>/ ./
+# RUN <build-command>
 
 FROM node:24-bookworm-slim AS deps
 WORKDIR /app

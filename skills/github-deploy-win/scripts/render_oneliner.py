@@ -17,6 +17,7 @@ Usage:
 """
 
 import argparse
+import re
 import sys
 
 STEPS = [
@@ -24,7 +25,7 @@ STEPS = [
     "Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0",
     "Set-Service sshd -StartupType Automatic",
     "Start-Service sshd",
-    "New-NetFirewallRule -Name SSH -DisplayName SSH -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 -ErrorAction SilentlyContinue",
+    "New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (TCP 22)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 -ErrorAction SilentlyContinue",
     (
         "$cf='C:\\Program Files\\cloudflared\\cloudflared.exe'; "
         "if (-not (Test-Path $cf)) { New-Item -ItemType Directory -Force -Path (Split-Path $cf) | Out-Null; "
@@ -36,7 +37,7 @@ STEPS = [
 def build(token):
     steps = list(STEPS)
     executable = "C:\\Program Files\\cloudflared\\cloudflared.exe"
-    steps.append(f"& '{executable}' service install {token}")
+    steps.append(f"& '{executable}' service install '{token}'")
     steps.append("Set-Service cloudflared -StartupType Automatic; Start-Service cloudflared")
     steps.append(
         "\"BOOTSTRAP_COMPLETE sshd=$((Get-Service sshd).Status) "
@@ -58,8 +59,8 @@ def main():
             token = sys.stdin.read().strip()
     if not token:
         parser.error("a Cloudflare Tunnel token is required via --cf-token or stdin")
-    if any(ch.isspace() for ch in token):
-        parser.error("token must not contain whitespace")
+    if not re.fullmatch(r"[A-Za-z0-9+/=_-]+", token):
+        parser.error("token must contain only base64/token characters [A-Za-z0-9+/=_-]")
 
     print(build(token))
 

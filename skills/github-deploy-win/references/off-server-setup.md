@@ -148,15 +148,6 @@ On the Windows/macOS/Linux machine where you run the agent and SSH:
 
 ---
 
-## 9. Optional: domain email forwarding and sending
-
-If you also want `contact@example.com` email support:
-
-- **Receiving (Cloudflare Email Routing):** In Cloudflare Dashboard -> **Email** -> **Email Routing**, add and verify your destination Gmail address, create a **catch-all** rule forwarding `*@example.com` to Gmail, and let Cloudflare insert its MX and SPF records. Add a Gmail filter (`To: @example.com` -> *Never send it to Spam*).
-- **Sending (SMTP relay):** Cloudflare Email Sending on Workers Free only delivers to verified destination addresses inside your own account, so use a free SMTP relay such as [Brevo](https://www.brevo.com) or [Resend](https://resend.com) for sending to external recipients. Add the relay's DKIM TXT record, merge its SPF include into a **single** `@` TXT SPF record (for example `v=spf1 include:_spf.mx.cloudflare.net include:spf.brevo.com ~all`), add a `_dmarc` TXT record (`v=DMARC1; p=none; rua=mailto:<your-gmail>`, upgrading to `p=quarantine` after clean reports), and configure **Send mail as** in Gmail over port `587` TLS.
-
----
-
 ## Pre-deploy checklist
 
 Before invoking `github-deploy-win`, confirm:
