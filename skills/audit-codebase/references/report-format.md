@@ -1,6 +1,6 @@
 # Report format
 
-Save the complete report as `<date>-audit-codebase.md`, where `<date>` is the current local date in `YYYY-MM-DD` form. Use the destination rules in `SKILL.md`.
+Save the complete report as `<date>-audit-codebase.md`, where `<date>` is the current local date in `YYYY-MM-DD` form. Use the destination rules in [`../SKILL.md`](../SKILL.md).
 
 Use plain English and short, direct sentences. Explain technical terms that a reader new to the repository needs. Keep findings numbered continuously across severity groups so they can be referenced unambiguously. Skip empty severity groups. Include at most 20 main findings, consolidate repeated root causes, and state how many lower-value findings were omitted.
 
@@ -16,10 +16,6 @@ Use plain English and short, direct sentences. Explain technical terms that a re
 **Scope:** <Repository or named scope, slice count, and important exclusions.>
 
 **Assumed load:** <Users, processes, data sizes, latency or throughput assumptions, with evidence or an explicit assumption.>
-
-**Skills loaded:** <Successfully loaded skills and relevant stack guidance.>
-
-**Skill gaps:** <Searches with no applicable skill, unavailable `solid` skill if applicable, and first-principles fallback used.>
 
 **Overall health:** <Healthy, or a concise verdict naming the first risk to address.>
 
@@ -87,10 +83,12 @@ Use plain English and short, direct sentences. Explain technical terms that a re
 ## Finding quality rules
 
 - Give every finding a concrete case. State the input, call sequence, change, or workload and its result.
-- Anchor every claim in exact paths, symbols, and behavior actually read. Never invent line numbers, runtime results, or test outcomes.
+- Anchor every claim in exact paths, symbols, and behavior actually read; include line ranges only when directly observed. Never invent line numbers, runtime results, or test outcomes.
 - Distinguish defects and measured bottlenecks from potential improvements and valid design trade-offs.
 - State why skipping the item matters. Remove candidates whose only consequence is a style preference.
-- Recommend the smallest effective change. Prefer deletion, reuse, standard capabilities, and locality over new layers or frameworks.
+- Recommend the smallest concrete fix and explain important trade-offs; avoid vague advice such as "consider refactoring". Prefer deletion, reuse, standard capabilities, and locality over new layers or frameworks.
+- Mark proposed verification as proposed, and never claim a check or test ran unless it actually did with permission.
+- Consolidate repeated instances of one root cause, listing representative locations and the search scope used to establish the pattern.
 - For architecture recommendations, describe the affected module, interface, seam, adapters, leverage, and locality where those terms add precision. Do not add an interface for its own sake.
 - For duplication, name the proposed owner of the shared rule and explain why the duplicated code represents the same invariant.
 - For performance, state the assumed workload. Call a bottleneck confirmed only when measurements support it.
@@ -107,17 +105,15 @@ When no actionable findings survive qualification, use the required filename and
 
 **What this repo does:** <Two or three sentences.>
 
+**Scope:** <Repository or named scope, areas covered, and important exclusions.>
+
 **Assumed load:** <Load and basis.>
 
-**Skills loaded:** <Loaded skills and any fallback.>
-
-Healthy. Nothing to fix.
+**Overall health:** Healthy. Nothing to fix.
 
 ## Coverage and limitations
 
-<What was checked and anything not checked. Do not imply runtime verification that was not performed.>
+**Reviewed:** <What was checked.>
+
+**Not checked:** <Anything not checked. Do not imply runtime verification that was not performed.>
 ```
-
-## Post-report tracker prompt
-
-After presenting the report, ask a single concise question when applicable trackers exist. Name each destination and the finding IDs proposed for it. Offer all, selected, or no findings. Do not update `docs/ISSUES.md`, GitHub Issues, `docs/TECH_DEBT.md`, or any other tracker until the user explicitly approves. When approved, preserve the tracker's format and check for duplicates first.

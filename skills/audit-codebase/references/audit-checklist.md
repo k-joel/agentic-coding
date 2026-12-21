@@ -65,6 +65,8 @@ Apply every relevant check to each owned slice and to cross-slice flows. Treat t
 - Evaluate the whole interface contract: parameters, invariants, ordering constraints, error modes, configuration, and performance, not just public method count.
 - Check that modules accept varying dependencies rather than secretly constructing them when substitution is needed. Prefer returned results over hidden side effects when it makes behavior through the interface clearer and testable.
 - Treat one adapter as a hypothetical seam and two justified adapters as a real one. Production and test adapters may justify a seam; a speculative second implementation does not.
+- Do not recommend new interfaces, factories, dependency injection, or layers merely to satisfy a pattern.
+- Allow a documented `shortcut:` comment to stand as an accepted decision unless observed expected load or requirements exceed its stated limit.
 - Check whether tests exercise meaningful behavior through the same interface as callers. Avoid new public surface solely to inspect private implementation.
 - For deepening recommendations, classify dependencies as in-process, locally substitutable, remote but owned, or true external. Place adapters and test stand-ins accordingly rather than exposing every internal seam.
 
@@ -90,8 +92,8 @@ Apply every relevant check to each owned slice and to cross-slice flows. Treat t
 - Find repeated test setup and fixtures only when consolidation would preserve clarity and independent test isolation.
 - Apply the Rule of Three before proposing a new abstraction. Merge code that represents the same invariant, not code that merely looks similar today.
 - Recommend a cohesive shared helper or deeper module only when it improves locality and gives callers leverage. Name the owning path or module.
-- Search for dead code, unused options, flags, configuration, dependencies, speculative features, and wrappers that only pass calls through. Verify static and dynamic references before claiming deletion is safe.
-- Prefer deletion and reuse over new abstraction. Estimate removable lines or dependencies only when they were actually counted.
+- Search the entire repository, including tests, fixtures, configuration, build scripts, reflection, and string or dynamic references, for dead code, unused options, flags, configuration, dependencies, speculative features, and wrappers that only pass calls through. Verify static and dynamic references before claiming deletion is safe.
+- Prefer the smallest fix that works: deletion, reuse, standard-library capabilities, or stronger locality over new frameworks, configuration, or indirection. Estimate removable lines or dependencies only when they were actually counted.
 
 ## 5. AI code smells
 
