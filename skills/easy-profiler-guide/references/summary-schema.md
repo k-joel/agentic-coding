@@ -168,7 +168,9 @@ Importable API: `render(before_summary, after_summary, min_ms=1.0, self_time=Fal
 ## run_profile.py
 
 Run an instrumented application, then summarize and auto-compare against the
-previous run. Produces four timestamped artifacts per run in `--out-dir`:
+previous run. Produces four timestamped artifacts per run in `--out-dir`
+(a `-2`, `-3`, … suffix is appended to the stem if artifacts with that
+timestamp already exist, e.g. runs within one second):
 
 ```
 profile_<yy-mm-dd-hh-mm-ss>.prof   raw capture
@@ -188,9 +190,9 @@ python run_profile.py --out-dir artifacts --list
 | `--prof` | — | fixed `.prof` path the app always dumps to; moved into `--out-dir` after the run |
 | `--tag` | — | stem becomes `profile_<tag>_<ts>`; **skips** the previous-run comparison (for sweep arms) |
 | `--top` | 20 | rows in the top-blocks table |
-| `--list` | — | list captured profiles and exit |
+| `--list` | — | list captured profiles oldest-first by mtime and exit |
 
-Locating the capture — exactly one of:
+Locating the capture — exactly one of (passing both is rejected):
 
 - **`{prof}` placeholder** in the command: replaced with the timestamped target
   path. Use when the app accepts an output-path argument:
@@ -200,10 +202,12 @@ Locating the capture — exactly one of:
 
 Behaviour details:
 
-- The previous baseline is the most recent `profile_*.json` by mtime, resolved
-  **before** the new run; tagged runs never diff.
-- A stale `.prof` at the target path is deleted before the run so an old
-  capture cannot masquerade as a new one.
+- The previous baseline is the most recent untagged timestamped
+  `profile_<ts>.json` by mtime, resolved **before** the new run; tagged runs
+  never diff and never become a baseline.
+- An existing regular `.prof` file at the target path is deleted before the
+  run so an old capture cannot masquerade as a new one; an existing non-`.prof`
+  path is rejected instead of deleted.
 - The `.log` is written before any failure check — a crashed run keeps its
   output.
 - Failure modes exit non-zero with guidance: app exit ≠ 0; no `.prof` produced;

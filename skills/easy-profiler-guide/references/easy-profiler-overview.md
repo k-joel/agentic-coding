@@ -1137,27 +1137,4 @@ profiler_converter capture.prof capture.json
 5. Let the outermost block close, then `profiler::dumpBlocksToFile("x.prof")` (or use `startListen()` and the GUI).
 6. Open `x.prof` in `profiler_gui`, or run `profiler_converter` / the reader API.
 
----
 
-## Appendix — What was verified
-
-| Area | How | Result |
-|---|---|---|
-| Build | v2.1.0, GCC 13, CMake 4 (policy flag), core + converter | Builds; outputs `libeasy_profiler.so`, `profiler_converter`. |
-| Frame rule (enable inside, dump inside) | Four scenario programs | 0 blocks when dumping inside an open frame; children of a pre-enable frame dropped. |
-| Dump semantics | Dump twice, re-enable, check `isEnabled` | Dump disables capture; second dump → 0 blocks, valid file. |
-| Flags | One block per line, all flag combinations | Matches §3.3. |
-| Same-line descriptors | Two blocks on one line | Share the first name. |
-| Naming | Literal vs `c_str()` vs `ForceConstStr` | Run-time names → `file:line` descriptor + per-record name. |
-| Values | Scalars, array, text, string | Layout in §6.5. |
-| File format | Independent Python parser; cross-check with converter | Identical trees; ≤ 1 ns difference. |
-| Descriptor size arithmetic | Hex dump | `sz = 16 + name + file` (not 12). |
-| Reader API | Two C++ programs compiled and run | Statistics shared per descriptor. |
-| Converter | CLI behaviours, JSON schema | As described in §5.2. |
-| `toNanoseconds` | 100 ms sleep | Returned 100 (bug). |
-| Network listener | TCP connect to 28077 | 8-byte status message; `isListening` toggles. |
-| Compile errors | `profiler::color::`, `if/else` macro, `arbitrary_value.h` with profiling off | Reproduced. |
-| Doc code blocks | 18 of the 20 C++ blocks were extracted from this file and compiled with profiling on (the other two are a one-line call and a declaration copied from `writer.h`); several also compiled with profiling off. The minimal program, the reader program, the aggregation recipe and the Python parser were run on real captures | Pass. |
-| CMake integration | Installed v2.1.0; consumer project with the §2.4 snippet, ON and OFF | Imported target exports as described; OFF build links nothing. |
-| Symbols | `nm -D` | Unmangled `now`, `version`, … |
-| **Not tested here** | Windows (ETW, QPC, DLL linking), Qt GUI, SystemTap context switches, macOS, `develop` runtime behaviour (diffed only) | Taken from source/README; labelled *(source-read)*. |

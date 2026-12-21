@@ -60,16 +60,25 @@ def _cstr(b):
 
 def _decode_value(payload):
     """payload = bytes after the 20 fixed block fields (Value records only)."""
+    if len(payload) < 14:
+        raise ProfParseError(f"value payload too short ({len(payload)} bytes; need 14)")
     size, vtype, is_array = struct.unpack_from('<HBB', payload, 2)
     vin, = struct.unpack_from('<Q', payload, 6)
+    if 14 + size > len(payload):
+        raise ProfParseError(
+            f"value payload truncated: declared {size} bytes, got {len(payload) - 14}")
     data = payload[14:14 + size]
     if vtype == 12:
         text = data[:-1] if data.endswith(b'\0') else data
         return {'vin': vin, 'value': text.decode('utf-8', 'replace')}
     code = VALUE_TYPES.get(vtype)
     if code is None:
-        return {'vin': vin, 'value': data.hex()}
-    n = size // struct.calcsize(code)
+        raise ProfParseError(f"unknown value data type {vtype}")
+    item_size = struct.calcsize(code)
+    if size % item_size:
+        raise ProfParseError(
+            f"value payload size {size} is not a multiple of item size {item_size}")
+    n = size // item_size
     vals = struct.unpack('<%d%s' % (n, code), data)
     vals = [v.decode('utf-8', 'replace') if isinstance(v, bytes) else v for v in vals]
     return {'vin': vin, 'value': vals if is_array else vals[0]}
@@ -213,17 +222,20 @@ def summarize(h, threads, prof_name):
                 threads=out_threads)
 
 
-def _aggregate_by_name(summary):
-    rows = {}
+def _collect_blocks(summary):
+    """One row per (thread, block descriptor) for the top-blocks table."""
+    rows = []
     for thread in summary.get('threads', []):
+        thread_label = thread.get('name') or thread.get('id', '?')
         for block in thread.get('blocks', []):
-            key = (thread.get('name', '?'), block['name'])
-            row = rows.setdefault(key, {'calls': 0, 'total_ms': 0.0,
-                                        'self_ms': 0.0, 'max_pct': 0.0})
-            row['calls'] += block.get('calls', 0)
-            row['total_ms'] += block.get('total_ms', 0.0)
-            row['self_ms'] += block.get('self_ms', 0.0)
-            row['max_pct'] = max(row['max_pct'], block.get('pct_of_thread', 0.0))
+            rows.append({
+                'thread_name': thread_label,
+                'name': block.get('name', '?'),
+                'calls': block.get('calls', 0),
+                'total_ms': block.get('total_ms', 0.0),
+                'self_ms': block.get('self_ms', 0.0),
+                'pct_of_thread': block.get('pct_of_thread', 0.0),
+            })
     return rows
 
 
@@ -256,12 +268,12 @@ def render_report(summary, meta=None, top=20):
     lines += [f'## Top {top} blocks by total time', '',
               '| Thread | Block | Calls | Total (ms) | Self (ms) | % of thread |',
               '| --- | --- | ---: | ---: | ---: | ---: |']
-    rows = _aggregate_by_name(summary)
-    ordered = sorted(rows.items(), key=lambda kv: kv[1]['total_ms'], reverse=True)
-    for (thread_name, block_name), row in ordered[:top]:
-        lines.append(f"| `{thread_name}` | `{block_name}` | {row['calls']:,} | "
+    rows = _collect_blocks(summary)
+    ordered = sorted(rows, key=lambda row: row['total_ms'], reverse=True)
+    for row in ordered[:top]:
+        lines.append(f"| `{row['thread_name']}` | `{row['name']}` | {row['calls']:,} | "
                      f"{row['total_ms']:,.1f} | {row['self_ms']:,.1f} | "
-                     f"{row['max_pct']:.1f} |")
+                     f"{row['pct_of_thread']:.1f} |")
     lines.append('')
 
     lines += ['## Reading notes', '',
@@ -269,7 +281,7 @@ def render_report(summary, meta=None, top=20):
               'on another thread reports that wait as self time.',
               '- `% of thread` is per-thread and is not comparable across rows from '
               'different threads.',
-              '- Rows are aggregated per (thread, block descriptor): blocks created at '
+              '- Rows are one per (thread, block descriptor): blocks created at '
               'the same source line share one row, even with different run-time names.',
               '- Events and values are counted in `Blocks` but not ranked.', '']
     return '\n'.join(lines)

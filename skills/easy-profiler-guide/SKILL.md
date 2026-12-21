@@ -1,6 +1,6 @@
 ---
 name: easy-profiler-guide
-description: Comprehensive guide for integrating and instrumenting the easy_profiler C++ library (v2.1.0) and analyzing its captures, cross-platform (Windows/Linux/macOS). Use when adding, editing, or reviewing EASY_* instrumentation macros or easy/profiler.h includes, linking or configuring easy_profiler builds (CMake, vcpkg, MSBuild), setting up profiling build configurations, capturing, parsing, or summarizing .prof files, debugging empty or missing captures, or comparing C++ performance before/after a change. Bundled stdlib-only Python scripts summarize .prof captures and diff runs.
+description: Comprehensive guide for integrating and instrumenting the easy_profiler C++ library (v2.1.0) and analyzing its captures, cross-platform (Windows/Linux/macOS). This skill should be used when adding, editing, or reviewing EASY_* instrumentation macros or easy/profiler.h includes, linking or configuring easy_profiler builds (CMake, vcpkg, MSBuild), setting up profiling build configurations, capturing, parsing, or summarizing .prof files, debugging empty or missing captures, or comparing C++ performance before/after a change. Bundled stdlib-only Python scripts summarize .prof captures and diff runs. Do not use for other profilers (Tracy, VTune, perf, gprof, sampling) unless migrating to easy_profiler, non-C++ projects, or unrelated .prof files.
 ---
 
 # easy_profiler C++ Integration & Instrumentation Guide
@@ -9,29 +9,9 @@ Guide an application through the full profiling loop: **integrate → instrument
 capture → analyze → optimize**. Targets **easy_profiler v2.1.0** (the version
 pinned by the vcpkg port `easy-profiler`). The deep reference is
 [references/easy-profiler-overview.md](references/easy-profiler-overview.md) —
-consult the sections cited below instead of guessing; every claim there was
-validated against the v2.1.0 source and real captures.
-
-## When to Load This Skill
-
-> [!IMPORTANT]
-> **Load this skill whenever:**
-> - Writing, editing, or reviewing C++ code that contains `EASY_BLOCK`,
->   `EASY_FUNCTION`, `EASY_THREAD`, `EASY_EVENT`, `EASY_VALUE`,
->   `EASY_PROFILER_ENABLE`, or `#include <easy/...>` headers.
-> - Adding profiling to a C++ project, or configuring a build that mentions
->   `easy_profiler`, `BUILD_WITH_EASY_PROFILER`, `profiler_gui`, or
->   `profiler_converter` (CMake, vcpkg, MSBuild, or manual).
-> - A `.prof` capture needs parsing, summarizing, or comparing — use the bundled
->   scripts rather than writing a parser.
-> - The task is to profile or optimize C++ performance with easy_profiler, set
->   up a Profile build configuration, or measure a change before/after.
-> - Debugging an empty capture, missing blocks, or profiler-related compile or
->   link errors.
->
-> **Do NOT load for:** other profilers (Tracy, VTune, perf, gprof, sampling
-> profilers) unless migrating to easy_profiler; general C++ questions with no
-> profiling component; non-C++ projects; `.prof` files from unrelated tools.
+consult the sections cited below instead of guessing; it was checked against the
+v2.1.0 source and real runs where possible, with source-read or untested items
+labelled in the overview.
 
 **Version gate.** Everything here describes **v2.1.0**. Upstream `develop`
 (3.x line) renames API (`now()`→`timeNow()`, `version*()`→`apiVersion*()`) and
@@ -163,50 +143,27 @@ cost. Schema and aggregation semantics:
 
 ## Pitfalls
 
-| Symptom | Cause | Fix |
-|---|---|---|
-| Dump returns 0 / empty capture | Frame rule: block opened before enable, or dump inside a still-open top-level block | Enable before the outermost block; dump after frames close (overview §1.3, §8.1) |
-| Second capture is empty | Dump disables capture and clears buffers | `EASY_PROFILER_ENABLE` again before the next window |
-| Whole file/TU missing from profile | TU compiled without `BUILD_WITH_EASY_PROFILER` | Fix that TU's defines (per-TU switch) |
-| `'profiler::color' has not been declared` | Singular namespace | `profiler::colors::Red` (plural) |
-| `'else' without a previous 'if'` | `EASY_PROFILER_ENABLE`/`EASY_END_BLOCK`/`EASY_SET_*` already end in `;` | Wrap in braces: `if (c) { EASY_PROFILER_ENABLE; } else ...` |
-| Reader/converter fails on a valid capture | Nesting deeper than **254** levels | Prune deep recursion with `OFF_RECURSIVE` |
-| Crash with long dynamic names or big values | Run-time names / value payloads > **2816** bytes | Short literals; split arrays; or build with the truncate/check options (overview §2.3) |
-| `toNanoseconds()` wrong by 10⁶ on Linux/macOS | v2.1.0 bug (runtime helper only; files are fine) | `toMicroseconds(t) * 1000` (overview §7.2) |
-| Two blocks share one name | Both on one source line | One block per line |
-| ETW/context-switch errors on Windows | Event tracing needs Administrator | `EASY_SET_EVENT_TRACING_ENABLED(false);` **before** `EASY_PROFILER_ENABLE` |
-
-Full troubleshooting matrices: overview §8.
+See the full troubleshooting matrices in
+[overview §8](references/easy-profiler-overview.md#8-pitfalls-and-troubleshooting)
+for empty captures (frame rule), empty second captures, missing TUs, colour and
+macro syntax errors, the 254-level depth limit, long names/values,
+`toNanoseconds`, same-line blocks, and Windows ETW permissions.
 
 ## Scripts
 
 Python 3.8+, **standard library only**. `<skill-dir>` is the directory
-containing this SKILL.md. Full CLI reference and schemas:
+containing this SKILL.md. Full CLI reference, options and schemas:
 [references/summary-schema.md](references/summary-schema.md).
 
 - **`scripts/prof_summary.py`** — parse a `.prof` into an aggregated summary
   JSON + Markdown report (one row per thread/block, self/total/median/pct).
   Also importable (`parse`, `summarize`, `render_report`) for custom analysis.
-
-  ```bash
-  python "<skill-dir>/scripts/prof_summary.py" capture.prof --json s.json --md r.md [--top N]
-  ```
 - **`scripts/compare_profiles.py`** — Markdown before/after table of two
   summary JSONs; run-level rows first, noise filter, NEW/REMOVED markers,
   optional self-time columns.
-
-  ```bash
-  python "<skill-dir>/scripts/compare_profiles.py" before.json after.json [--out diff.md] [--min-ms 1.0] [--self]
-  ```
 - **`scripts/run_profile.py`** — run any instrumented app, persist its log,
   summarize the capture, and auto-embed the comparison vs the previous run.
   Does not build — build the instrumented configuration first.
-
-  ```bash
-  python "<skill-dir>/scripts/run_profile.py" --out-dir artifacts [--tag NAME] -- <command with {prof}>
-  python "<skill-dir>/scripts/run_profile.py" --out-dir artifacts --prof fixed.prof -- <command>
-  python "<skill-dir>/scripts/run_profile.py" --out-dir artifacts --list
-  ```
 
 ## References
 
@@ -227,7 +184,7 @@ containing this SKILL.md. Full CLI reference and schemas:
   | 9 | v2.1.0 vs develop (3.x) API differences |
   | 10 | Quick reference: all macros, functions, defines, checklist |
 
-  Load only the needed section, e.g. `grep -n "^## " references/easy-profiler-overview.md`
+  Load only the needed section, e.g. `grep -n "^## " "<skill-dir>/references/easy-profiler-overview.md"`
   to locate line ranges, then read that range.
 - **[references/summary-schema.md](references/summary-schema.md)** — summary
   JSON field semantics, aggregation rules and limitations, comparison-table

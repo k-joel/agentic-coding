@@ -27,6 +27,7 @@ and this script does not build. Standard library only, Python 3.8+.
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import time
@@ -38,6 +39,7 @@ import prof_summary  # noqa: E402  (same directory)
 import compare_profiles  # noqa: E402  (same directory)
 
 SUMMARY_GLOB = 'profile_*.json'
+UNTAGGED_SUMMARY_RE = re.compile(r'^profile_\d{2}(?:-\d{2}){5}(?:-\d+)?\.json$')
 
 
 def log(message):
@@ -45,11 +47,12 @@ def log(message):
 
 
 def list_profiles(out_dir):
-    profiles = sorted(out_dir.glob(SUMMARY_GLOB))
+    profiles = sorted(out_dir.glob(SUMMARY_GLOB),
+                      key=lambda p: (p.stat().st_mtime, p.name))
     if not profiles:
         log(f'No profiles in {out_dir}')
         return
-    log(f'Profiles in {out_dir} (oldest first):')
+    log(f'Profiles in {out_dir} (oldest first, by mtime):')
     for path in profiles:
         log(f'  {path.name}')
 
@@ -96,6 +99,8 @@ def main(argv):
                          '(with a {prof} placeholder, or --prof PATH)')
 
     uses_placeholder = any('{prof}' in part for part in command)
+    if uses_placeholder and args.prof:
+        raise SystemExit('Pass either {prof} in the command or --prof PATH, not both.')
     if not uses_placeholder and not args.prof:
         raise SystemExit('Tell the script where the .prof lands: put {prof} in the command '
                          'or pass --prof PATH.')
@@ -105,11 +110,17 @@ def main(argv):
     # (profile_<tag>_<ts>) do not sort chronologically.
     previous = None
     if not args.tag:
-        candidates = list(out_dir.glob(SUMMARY_GLOB))
+        candidates = [p for p in out_dir.glob(SUMMARY_GLOB)
+                      if UNTAGGED_SUMMARY_RE.match(p.name)]
         previous = max(candidates, key=lambda p: p.stat().st_mtime) if candidates else None
 
     timestamp = datetime.now().strftime('%y-%m-%d-%H-%M-%S')
-    stem = f'profile_{args.tag}_{timestamp}' if args.tag else f'profile_{timestamp}'
+    base_stem = f'profile_{args.tag}_{timestamp}' if args.tag else f'profile_{timestamp}'
+    stem = base_stem
+    suffix = 2
+    while any((out_dir / f'{stem}.{ext}').exists() for ext in ('prof', 'json', 'md', 'log')):
+        stem = f'{base_stem}-{suffix}'
+        suffix += 1
     prof_path = out_dir / f'{stem}.prof'
     json_path = out_dir / f'{stem}.json'
     md_path = out_dir / f'{stem}.md'
@@ -121,6 +132,8 @@ def main(argv):
     else:
         source_prof = Path(args.prof)
     if source_prof.exists():
+        if not source_prof.is_file() or source_prof.suffix.lower() != '.prof':
+            raise SystemExit(f'Refusing to delete {source_prof}: --prof must point to a .prof file.')
         source_prof.unlink()  # stale capture from an earlier run must not masquerade as this one
 
     wall_seconds = run_capture(command, log_path)
@@ -140,7 +153,8 @@ def main(argv):
         raise SystemExit(str(exc))
     summary = prof_summary.summarize(h, threads, prof_path.name)
     total_blocks = sum(t['blocks_number'] for t in summary['threads'])
-    if total_blocks == 0:
+    block_calls = sum(b['calls'] for t in summary['threads'] for b in t['blocks'])
+    if block_calls == 0:
         raise SystemExit(
             f'{prof_path} contains 0 blocks. Usual causes: capture never enabled, dump called '
             'inside a still-open top-level block, or the TU was compiled without '
@@ -157,8 +171,8 @@ def main(argv):
     report = prof_summary.render_report(summary, meta=meta, top=args.top)
     report += '\n## Comparison vs previous profile\n\n'
     if previous is None:
-        report += ('No earlier `profile_*.json` was found in the output directory — this run '
-                   'is the baseline. The next run will be diffed against it.\n')
+        report += ('No earlier untagged `profile_<ts>.json` was found in the output directory — '
+                   'this run is the baseline. The next run will be diffed against it.\n')
     else:
         previous_summary = json.loads(previous.read_text(encoding='utf-8'))
         report += (f'Baseline: `{previous.name}`\n\n'
