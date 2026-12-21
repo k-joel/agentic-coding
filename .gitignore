@@ -41,3 +41,6 @@ skills-lock.json
 # Temp
 # .ref-docs/
 .temp/
+
+# Simple CI
+.simple-ci/

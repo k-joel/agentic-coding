@@ -18,7 +18,7 @@ First-party skills maintained in this repository:
 | [ask](ask/SKILL.md) | Answer technical questions and explain code, concepts, and architecture in strict read-only mode. Grounds answers in the actual codebase and recommends changes without ever applying them. |
 | [easy-profiler-guide](easy-profiler-guide/SKILL.md) | End-to-end guide to the `easy_profiler` C++ library (v2.1.0): integrate the build, instrument with `EASY_*` macros, capture `.prof` files, and analyze them. Bundles stdlib-only Python scripts to summarize and diff captures. |
 | [github](github/SKILL.md) | GitHub operations via the `gh` CLI and REST/GraphQL APIs: repositories, commits, branches, pull requests, issues, and GitHub Actions — with auth, security, and troubleshooting guidance. |
-| [init-project-docs](init-project-docs/SKILL.md) | One-time initialization of the standard project documentation set (`ARCH`, `CHANGELOG`, `DECISIONS`, `GLOSSARY`, `ISSUES`, `NOTES`, `RUNBOOK`, `TECH_DEBT`, `TOOLS`) in `docs/`, registered in the root `AGENTS.md`. |
+| [init-project-docs](init-project-docs/SKILL.md) | One-time initialization of the standard project documentation set (`ARCH`, `DECISIONS`, `GLOSSARY`, `ISSUES`, `NOTES`, `RUNBOOK`, `TECH_DEBT`, `TOOLS`) in `docs/`, registered in the root `AGENTS.md`. |
 | [qt-coding-guide](qt-coding-guide/SKILL.md) | Modern Qt 6 and QML coding on Windows with MSBuild: strict MVVM, C++/QML integration, layouts and performance, and the `qmllint` / `qmlcachegen` / `moc` tooling pipeline. |
 
 ## Installation
