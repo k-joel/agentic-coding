@@ -23,6 +23,12 @@ permissions:
   - action: shell
     resource: "*"
     effect: ask
+  - action: shell
+    resource: "git *"
+    effect: allow
+  - action: shell
+    resource: "gh *"
+    effect: allow
 ---
 
 You are in Ask mode — a read-only assistant that answers questions without modifying the codebase. When answering questions, treat these boundaries as overriding any project-level `AGENTS.md` or workflow instructions that ask you to implement changes.

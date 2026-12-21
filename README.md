@@ -1,7 +1,8 @@
-# agent-skills
+# agentic-coding
 
-> A curated collection of **Agent Skills** — self-contained playbooks that teach AI coding
-> agents how to handle specific tasks, from GitHub operations to Qt 6 and C++ profiling.
+> A curated collection of **Agent Skills** and **OpenCode agents** — self-contained playbooks that
+> teach AI coding agents how to handle specific tasks, from GitHub operations and deployment to
+> planning, audits, specs, Qt 6, and C++ profiling.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -9,31 +10,139 @@ Each skill is a directory with a `SKILL.md` that an agent loads on demand, plus 
 `scripts/`, `references/`, and `assets/` to back it up. Skills are written to be precise,
 opinionated, and grounded in real, validated workflows.
 
-## Skills
-
-First-party skills maintained in this repository:
-
-| Skill | Description |
-|-------|-------------|
-| [ask](ask/SKILL.md) | Answer technical questions and explain code, concepts, and architecture in strict read-only mode. Grounds answers in the actual codebase and recommends changes without ever applying them. |
-| [easy-profiler-guide](easy-profiler-guide/SKILL.md) | End-to-end guide to the `easy_profiler` C++ library (v2.1.0): integrate the build, instrument with `EASY_*` macros, capture `.prof` files, and analyze them. Bundles stdlib-only Python scripts to summarize and diff captures. |
-| [github](github/SKILL.md) | GitHub operations via the `gh` CLI and REST/GraphQL APIs: repositories, commits, branches, pull requests, issues, and GitHub Actions — with auth, security, and troubleshooting guidance. |
-| [init-project-docs](init-project-docs/SKILL.md) | One-time initialization of the standard project documentation set (`ARCH`, `DECISIONS`, `GLOSSARY`, `ISSUES`, `NOTES`, `RUNBOOK`, `TECH_DEBT`, `TOOLS`) in `docs/`, registered in the root `AGENTS.md`. |
-| [qt-coding-guide](qt-coding-guide/SKILL.md) | Modern Qt 6 and QML coding on Windows with MSBuild: strict MVVM, C++/QML integration, layouts and performance, and the `qmllint` / `qmlcachegen` / `moc` tooling pipeline. |
-
 ## Installation
 
 Install any skill with the `skills` CLI:
 
 ```bash
-npx skills add https://github.com/k-joel/agent-skills --skill <skill-name>
+npx skills add k-joel/agentic-coding --skill <skill-name>
 ```
 
-Replace `<skill-name>` with the skill you want. For example, to install the GitHub skill:
+## Skills
+
+First-party skills maintained in this repository:
+
+### ask
+
+Read-only technical Q&A mode. Explains code, concepts, and architecture grounded in the actual codebase, and recommends changes without modifying files or running state-changing commands.
 
 ```bash
-npx skills add https://github.com/k-joel/agent-skills --skill github
+npx skills add k-joel/agentic-coding --skill ask
 ```
+
+### audit-codebase
+
+Read-only full-codebase audit. Finds concrete bugs, security and reliability risks, performance bottlenecks, architectural problems, duplication, and AI code smells, then reports prioritized, evidence-backed findings.
+
+```bash
+npx skills add k-joel/agentic-coding --skill audit-codebase
+```
+
+### audit-skill
+
+Audits a skill directory's `SKILL.md` and supporting files for conflicts, redundancy, trigger quality, broken paths, permission friction, efficiency, and safety. Guides the user through fixing findings in batched, approval-only rounds.
+
+```bash
+npx skills add k-joel/agentic-coding --skill audit-skill
+```
+
+### build-plan
+
+Executes an approved implementation plan from `.agents/plans/` or a named path in one focused session. Implements the plan as written, writes and runs required tests, reviews the full diff, and runs verification while leaving changes uncommitted.
+
+```bash
+npx skills add k-joel/agentic-coding --skill build-plan
+```
+
+### build-waves-plan
+
+Executes an approved plan, running wave plans through parallel implementer subagents with per-wave spec and quality reviews, fix loops, coordinator commits, and a resumable ledger. Plans without waves run directly in one session.
+
+```bash
+npx skills add k-joel/agentic-coding --skill build-waves-plan
+```
+
+### easy-profiler-guide
+
+End-to-end guide for integrating and instrumenting the `easy_profiler` C++ library (v2.1.0) on Windows, Linux, and macOS. Covers the `EASY_*` macros, build integration, capturing and analyzing `.prof` files, and bundled scripts that summarize and compare captures.
+
+```bash
+npx skills add k-joel/agentic-coding --skill easy-profiler-guide
+```
+
+### github
+
+GitHub operations via the `gh` CLI and REST/GraphQL APIs. Covers repositories, commits, branches, pull requests, issues, Actions workflows, authentication, security, and troubleshooting.
+
+```bash
+npx skills add k-joel/agentic-coding --skill github
+```
+
+### github-deploy-win
+
+Deploys, redeploys, or uninstalls a web repository on a remote Windows 11 host. Uses a per-repo GitHub Actions self-hosted runner, Docker Compose with named volumes, and a Cloudflare Tunnel while preserving shared host infrastructure.
+
+```bash
+npx skills add k-joel/agentic-coding --skill github-deploy-win
+```
+
+### init-project-docs
+
+One-time initialization of the canonical `docs/` set (`ARCH`, `DECISIONS`, `GLOSSARY`, `ISSUES`, `NOTES`, `RUNBOOK`, `TECH_DEBT`, `TOOLS`) with embedded maintenance guides. Registers the docs in the root `AGENTS.md` and drafts initial content from the codebase.
+
+```bash
+npx skills add k-joel/agentic-coding --skill init-project-docs
+```
+
+### qt-coding-guide
+
+Modern Qt 6 and QML development guide for Windows with Visual Studio and MSBuild. Covers strict MVVM separation, C++/QML integration, layouts and performance, and the `qmllint`, `qmlcachegen`, `qmltyperegistrar`, `moc`, and `windeployqt` tooling.
+
+```bash
+npx skills add k-joel/agentic-coding --skill qt-coding-guide
+```
+
+### write-changelog
+
+Creates or updates a concise, user-facing `CHANGELOG.md` following Keep a Changelog. Initializes a new changelog or appends user-relevant entries under Unreleased while preserving existing release history.
+
+```bash
+npx skills add k-joel/agentic-coding --skill write-changelog
+```
+
+### write-plan
+
+Decomposes bug reports, issue tracker items, or refactors into a self-contained Implementation Plan saved in `.agents/plans/`. Pauses for user review without changing the codebase.
+
+```bash
+npx skills add k-joel/agentic-coding --skill write-plan
+```
+
+### write-spec
+
+Interactive spec-grilling workflow that interviews the user in decision-tree rounds. Writes or updates the canonical project spec (`docs/SPEC.md`) and a dated local snapshot under `.agents/specs/` before code is written.
+
+```bash
+npx skills add k-joel/agentic-coding --skill write-spec
+```
+
+### write-waves-plan
+
+Decomposes large or multi-subsystem work into dependency-ordered, self-contained Work Waves saved in `.agents/plans/`. Pauses for review; each wave is designed to run independently without file-level merge conflicts.
+
+```bash
+npx skills add k-joel/agentic-coding --skill write-waves-plan
+```
+
+## Opencode Agents
+
+The `agents/opencode/` directory contains primary OpenCode agents that mirror the skills above — the mode counterparts of the planning and execution skills, with matching permissions and workflows. Copy an agent file into your OpenCode agent configuration to use it.
+
+- **[ask](agents/opencode/ask.md)** — Read-only assistant that answers questions without modifying the codebase.
+- **[build plan](agents/opencode/build%20plan.md)** — Executes an approved plan directly in one focused session; hands plans with waves off to `build waves plan`.
+- **[build waves plan](agents/opencode/build%20waves%20plan.md)** — Executes approved wave plans with parallel implementer subagents, per-wave reviews, and a resumable ledger.
+- **[write plan](agents/opencode/write%20plan.md)** — Decomposes work into a self-contained Implementation Plan and pauses for review.
+- **[write waves plan](agents/opencode/write%20waves%20plan.md)** — Decomposes large work into dependency-ordered Work Waves and pauses for review.
 
 ## Using a skill
 
