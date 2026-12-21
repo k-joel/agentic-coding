@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Starter template for Qt 6 QML tooling in a Visual Studio MSBuild project (.vcxproj).
+
+  Import this file as the LAST item in the .vcxproj, after Qt VS Tools has defined
+  its Qt/MSBuild properties.
+
+  This is a skeleton, not a drop-in build: adjust the project-specific paths and
+  globs below, and implement the QmlTypeInfo batch described in the reference
+  manual (references/qt-tooling-msbuild.md section 3.3). The lint, cachegen,
+  loader response file, and generated-source compile targets follow section 4.
+  Qt tool command lines are internal and may change; re-capture them after a Qt
+  upgrade (section 6).
+-->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <QmlEnabled Condition="'$(QmlEnabled)' == ''">true</QmlEnabled>
+    <QmlLintEnabled Condition="'$(QmlLintEnabled)' == ''">true</QmlLintEnabled>
+    <QmlTypeInfoEnabled Condition="'$(QmlTypeInfoEnabled)' == ''">$(QmlEnabled)</QmlTypeInfoEnabled>
+    <QmlAotEnabled Condition="'$(QmlAotEnabled)' == '' and '$(Configuration)' == 'Debug'">false</QmlAotEnabled>
+    <QmlAotEnabled Condition="'$(QmlAotEnabled)' == '' and '$(Configuration)' != 'Debug'">true</QmlAotEnabled>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- Resolve the Qt bin directory from the first available Qt property. -->
+    <QmlToolDir Condition="'$(QmlToolDir)' == '' and '$(QtDir)' != ''">$(QtDir)\bin</QmlToolDir>
+    <QmlToolDir Condition="'$(QmlToolDir)' == '' and '$(QTDIR)' != ''">$(QTDIR)\bin</QmlToolDir>
+    <QmlToolDir Condition="'$(QmlToolDir)' == '' and '$(QtInstallDir)' != ''">$(QtInstallDir)\bin</QmlToolDir>
+
+    <!-- Adjust these project-specific settings for your module. -->
+    <QmlModuleUri Condition="'$(QmlModuleUri)' == ''">MyProject.Module</QmlModuleUri>
+    <QmlRootDir Condition="'$(QmlRootDir)' == ''">$(MSBuildProjectDirectory)\qml</QmlRootDir>
+    <!-- Module resource file: wizard-generated or hand-authored .qrc. -->
+    <QmlResourceFile Condition="'$(QmlResourceFile)' == ''">$(MSBuildProjectDirectory)\qml.qrc</QmlResourceFile>
+    <QmlModuleQmldir Condition="'$(QmlModuleQmldir)' == ''">$(QmlRootDir)\qmldir</QmlModuleQmldir>
+
+    <!-- Output roots. Directory properties deliberately have no trailing separator. -->
+    <QmlTypesRootDir>$(IntDir)qmltypes</QmlTypesRootDir>
+    <QmlCacheRootDir>$(IntDir)qmlcache</QmlCacheRootDir>
+    <QmlLoaderResponseFile>$(QmlCacheRootDir)\qml_loader_file_list.rsp</QmlLoaderResponseFile>
+
+    <!-- Root Qt include directory for module-prefixed generated includes. -->
+    <QmlQtIncludeDir Condition="'$(QmlQtIncludeDir)' == '' and '$(QtDir)' != ''">$(QtDir)\include</QmlQtIncludeDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Headers carrying QML_ELEMENT, QML_SINGLETON, QML_UNCREATABLE, or QML_VALUE_TYPE. -->
+    <QmlModelHeader Include="$(MSBuildProjectDirectory)\src\models\**\*.hpp" />
+  </ItemGroup>
+
+  <Target Name="QmlPrepareItems" Condition="'$(QmlEnabled)' == 'true'">
+    <ItemGroup>
+      <_QmlDocument Include="$(QmlRootDir)\**\*.qml" />
+    </ItemGroup>
+    <!-- Second metadata pass: well-known metadata is not available during Include. -->
+    <ItemGroup>
+      <_QmlDocument Update="@(_QmlDocument)">
+        <QmlResourcePath>/qt/qml/$(QmlModuleUri)/%(RecursiveDir)%(Filename).qml</QmlResourcePath>
+        <QmlCacheCpp>$(QmlCacheRootDir)\%(Filename)_qml.cpp</QmlCacheCpp>
+      </_QmlDocument>
+    </ItemGroup>
+    <ItemGroup>
+      <FileWrites Include="$(QmlCacheRootDir)\**\*" />
+      <FileWrites Include="$(QmlTypesRootDir)\**\*" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="QmlTypeInfo"
+          DependsOnTargets="QmlPrepareItems"
+          Condition="'$(QmlEnabled)' == 'true' and '$(QmlTypeInfoEnabled)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+    <MakeDir Directories="$(QmlTypesRootDir)" />
+    <!--
+      TODO: add one batched moc JSON output invocation per QmlModelHeader, then
+      run qmltyperegistrar to emit the module .qmltypes and its qmldir under
+      $(QmlTypesRootDir). See references/qt-tooling-msbuild.md section 3.3 for
+      the exact batch and the required include directories.
+    -->
+  </Target>
+
+  <Target Name="QmlLint"
+          BeforeTargets="PrepareForBuild"
+          DependsOnTargets="QmlPrepareItems;QmlTypeInfo"
+          Condition="'$(QmlEnabled)' == 'true' and '$(QmlLintEnabled)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(QmlToolDir)' == '' or !Exists('$(QmlToolDir)\qmllint.exe')"
+           Text="qmllint.exe not found. Set QmlToolDir to the Qt bin directory." />
+    <Exec Command="&quot;$(QmlToolDir)\qmllint.exe&quot; -I &quot;$(QmlTypesRootDir)&quot; @(_QmlDocument->'&quot;%(FullPath)&quot;', ' ')" />
+  </Target>
+
+  <Target Name="QmlCacheGen"
+          DependsOnTargets="QmlPrepareItems"
+          Condition="'$(QmlEnabled)' == 'true' and '$(QmlAotEnabled)' == 'true' and '$(DesignTimeBuild)' != 'true'"
+          Inputs="@(_QmlDocument);$(QmlToolDir)\qmlcachegen.exe"
+          Outputs="@(_QmlDocument->'$(QmlCacheRootDir)\%(Filename)_qml.cpp')">
+    <MakeDir Directories="$(QmlCacheRootDir)" />
+    <Exec Command="&quot;$(QmlToolDir)\qmlcachegen.exe&quot; --bare --resource-path &quot;%(_QmlDocument.QmlResourcePath)&quot; -I &quot;$(QmlTypesRootDir)&quot; -I &quot;$(QtDir)\qml&quot; -i &quot;$(QmlModuleQmldir)&quot; --resource &quot;$(QmlResourceFile)&quot; --dump-aot-stats &quot;--module-id=$(QmlModuleUri)($(ProjectName))&quot; -o &quot;%(_QmlDocument.QmlCacheCpp)&quot; &quot;%(_QmlDocument.FullPath)&quot;" />
+  </Target>
+
+  <Target Name="QmlCacheLoader"
+          DependsOnTargets="QmlPrepareItems;QmlCacheGen"
+          Condition="'$(QmlEnabled)' == 'true' and '$(QmlAotEnabled)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+    <!-- Response entries are qrc resource paths, matching the engine lookups. -->
+    <ItemGroup>
+      <_QmlLoaderLine Include="--resource" />
+      <_QmlLoaderLine Include="$(QmlResourceFile)" />
+      <_QmlLoaderLine Include="@(_QmlDocument->'%(QmlResourcePath)')" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(QmlLoaderResponseFile)" Lines="@(_QmlLoaderLine)" Overwrite="true" />
+    <!-- The response file is passed to qmlcachegen as @path, unquoted; its path cannot contain spaces. -->
+    <Exec Command="&quot;$(QmlToolDir)\qmlcachegen.exe&quot; --resource-name qmlcache_$(ProjectName) -o &quot;$(QmlCacheRootDir)\qmlcache_loader.cpp&quot; @$(QmlLoaderResponseFile)" />
+  </Target>
+
+  <Target Name="QmlCompileGenerated"
+          BeforeTargets="ClCompile"
+          DependsOnTargets="QmlPrepareItems;QmlCacheGen;QmlCacheLoader"
+          Condition="'$(QmlEnabled)' == 'true' and '$(QmlAotEnabled)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_QmlGeneratedCpp Include="@(_QmlDocument->'$(QmlCacheRootDir)\%(Filename)_qml.cpp')" />
+      <_QmlGeneratedCpp Include="$(QmlCacheRootDir)\qmlcache_loader.cpp" />
+    </ItemGroup>
+    <ItemGroup>
+      <ClCompile Include="@(_QmlGeneratedCpp)">
+        <PrecompiledHeader>NotUsing</PrecompiledHeader>
+        <AdditionalIncludeDirectories>$(QmlQtIncludeDir)</AdditionalIncludeDirectories>
+        <AdditionalOptions>/Zc:__cplusplus /utf-8</AdditionalOptions>
+      </ClCompile>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="QmlToolingInfo">
+    <Message Importance="high" Text="QmlToolDir = $(QmlToolDir)" />
+    <Message Importance="high" Text="QmlModuleUri = $(QmlModuleUri)" />
+    <Message Importance="high" Text="QmlResourceFile = $(QmlResourceFile)" />
+    <Message Importance="high" Text="QmlTypesRootDir = $(QmlTypesRootDir)" />
+    <Message Importance="high" Text="QmlCacheRootDir = $(QmlCacheRootDir)" />
+    <Message Importance="high" Text="QmlAotEnabled = $(QmlAotEnabled)" />
+    <Message Importance="high" Text="Missing tool: $(QmlToolDir)\qmllint.exe" Condition="!Exists('$(QmlToolDir)\qmllint.exe')" />
+    <Message Importance="high" Text="Missing tool: $(QmlToolDir)\qmlcachegen.exe" Condition="!Exists('$(QmlToolDir)\qmlcachegen.exe')" />
+  </Target>
+</Project>

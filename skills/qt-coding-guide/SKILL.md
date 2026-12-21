@@ -1,22 +1,11 @@
 ---
 name: qt-coding-guide
-description: Modern Qt 6 and QML coding guide and MSBuild Windows tooling reference. Must be loaded whenever Qt/QML code is being created, edited, refactored, or reviewed, or when Qt C++ projects are being built with MSBuild on Windows.
+description: Use when writing, editing, refactoring, reviewing, or debugging modern Qt 6 C++ and QML code, integrating C++ models or value types with QML, or building, configuring, and troubleshooting Qt projects with Visual Studio and MSBuild (.vcxproj) on Windows. Covers strict MVVM separation, QML pragmas and static typing, layouts and visual performance, required properties, QML element registration, and Qt tooling such as qmllint, qmlcachegen, qmltyperegistrar, moc, and windeployqt.
 ---
 
 # Qt 6 & QML Modern Coding Guide (Windows & MSBuild)
 
 A distilled, comprehensive guide for developing modern, high-performance Qt 6 and QML desktop applications on Windows using Visual Studio and native MSBuild (`.vcxproj`).
-
-## When to Load This Skill
-
-> [!IMPORTANT]
-> **Load this skill whenever:**
-> - Writing, editing, refactoring, or reviewing Qt 6 C++ or QML code.
-> - Integrating C++ backend models, services, or value types with QML.
-> - Building, configuring, or troubleshooting Qt projects using Visual Studio / MSBuild (`.vcxproj`) on Windows.
-> - Wiring or diagnosing Qt tooling (`qmllint`, `qmlcachegen`, `qmltyperegistrar`, `moc`, `windeployqt`).
-
----
 
 ## 1. Core Architectural Principles
 
@@ -112,7 +101,7 @@ void setStatus(const QString& status) {
 
 ### Resource & Scene Graph Optimization
 - **Eliminate Superfluous Visual Nodes**: Use a plain `Item` instead of `Rectangle` for non-rendering containers, wrappers, or spacers to avoid unnecessary scene graph nodes in `QRhi`.
-- **Asynchronous Image Loading**: Set `asynchronous: true` and `cache: true` on `Image`. Always specify `sourceSize.width` and `sourceSize.height` for raster assets to prevent allocating massive textures in GPU VRAM.
+- **Asynchronous Image Loading**: Set `asynchronous: true` on `Image`. Always specify `sourceSize.width` and `sourceSize.height` for raster assets to prevent allocating massive textures in GPU VRAM.
 - **Deferred Loading**: Wrap heavy popups, dialogs, or subpages in `Loader` or `StackLayout` to preserve instantaneous application startup.
 - **Style Customization**: Set `qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");` or `"Fusion"` before creating `QGuiApplication` if custom styling is needed on Windows (native styles reject `background`/`contentItem` customization).
 
@@ -157,7 +146,8 @@ void setStatus(const QString& status) {
 - **There is NO built-in QML Compiler switch** in Visual Studio Qt Project Settings. All QML tooling (`qmllint`, `qmlcachegen`, `qmltyperegistrar`) must be driven via custom MSBuild targets.
 
 ### The Recommended Target Pipeline (`QtQml.targets`)
-Import `QtQml.targets` as the **last** item in your `.vcxproj`:
+Import `QtQml.targets` as the **last** item in the `.vcxproj`. Starter skeleton: [assets/QtQml.targets](assets/QtQml.targets) (adapt project paths/globs and complete the type-info batch per `references/qt-tooling-msbuild.md` §3.3). Set `QmlResourceFile` to the QML module's `.qrc` — either the wizard-generated module resource file or a hand-authored one in projects that declare the module manually.
+
 ```
 QmlPrepareItems ──► QmlTypeInfo ──► QmlLint              (BeforeTargets=PrepareForBuild)
                               └───► QmlCacheGen ──► QmlCacheLoader ──► QmlCompileGenerated
@@ -189,18 +179,18 @@ Generated `.cpp` units require specific compilation metadata:
 | `Component.onCompleted` property assignments | Double-evaluation, breaks reactivity, delayed runtime errors | Use declarative property bindings instead |
 | `target: parent` in animation elements | `ReferenceError: parent is not defined` | Animations inherit `QObject`, not `QQuickItem`. Set target by explicit `id` |
 | Role lookup by hardcoded number (`0x0106`) | Silent data corruption when roles are inserted | Expose roles with `Q_ENUM` and reference `TypeName.RoleName` |
-| Accessing GUI QObjects from worker thread | Intermittent memory corruption / crash | Transfer data via Qt signals/slots or `QMetaObject::invokeMethod(..., Qt::QueuedConnection)` |
-| Omitting setter equality guards | Infinite binding loops, CPU spikes | Guard every setter with `if (_field == value) return;` |
-| Passing unparented `QObject*` to QML | Crash via premature garbage collection | Ensure C++ parent exists or set explicit C++ ownership |
 | Capturing QML visual items in JS closures | Memory leak; crash on asynchronous access | Avoid item capture in long-lived timers or callbacks |
-| `qmllint` missing type cascade | Hundreds of `[import]`/`[unresolved-type]` warnings | Generate `.qmltypes` via `moc --output-json` + `qmltyperegistrar` |
-| Cache loader keyed by source path | Silent AOT failure (engine loads bytecode) | Pass `qrc:` resource paths in the loader response file |
 
 ---
 
 ## 7. Deep Reference Documentation
 
-For in-depth explanations, command-line arguments, empirical benchmarks, and configuration templates, consult the reference documents in this skill's `references/` directory:
+For in-depth explanations, command-line arguments, empirical benchmarks, and troubleshooting, consult the reference documents in this skill's `references/` directory:
 
 - [Modern Qt 6 QML Best Practices](references/qt-best-practices.md): Full architectural guide covering typing pragmas, MVVM separation, layouts, responsive design, styling, and memory models.
 - [Qt Tooling in an MSBuild Project](references/qt-tooling-msbuild.md): Full technical manual for driving `qmllint`, `qmlcachegen`, `qmltyperegistrar`, and `moc` from Visual Studio MSBuild without CMake, including upgrade checklists and troubleshooting gotchas.
+
+Starter configuration templates live in `assets/`:
+
+- [QtQml.targets](assets/QtQml.targets): Minimal MSBuild targets skeleton (switches, item preparation, lint, loader response file handling, generated-source compile metadata, clean integration). Paths and the per-header type-info batch must be adapted per the tooling manual.
+- [.qmllint.ini](assets/.qmllint.ini): Sample lint-settings file for intentional category overrides.
