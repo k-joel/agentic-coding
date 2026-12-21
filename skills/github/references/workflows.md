@@ -139,39 +139,6 @@ Create `.github/ISSUE_TEMPLATE/`:
 <!-- Screenshots, logs, etc. -->
 ```
 
-## Release Management
-
-### Semantic Versioning
-- `MAJOR.MINOR.PATCH`
-- `1.0.0` - Initial release
-- `1.1.0` - New features, backward compatible
-- `1.1.1` - Bug fixes
-
-### Release Process
-1. Create release branch
-2. Update version numbers
-3. Update changelog
-4. Create tag
-5. Build and test
-6. Merge to main
-7. Create GitHub release
-
-### Changelog Format
-```markdown
-# Changelog
-
-## [1.1.0] - 2024-01-15
-### Added
-- New feature X
-- API endpoint for Y
-
-### Changed
-- Improved performance of Z
-
-### Fixed
-- Bug in authentication
-```
-
 ## CI/CD Workflows
 
 ### Basic GitHub Actions Workflow
@@ -235,50 +202,7 @@ jobs:
         echo "Deploying version ${GITHUB_REF#refs/tags/}"
 ```
 
-### Action versioning and runtimes
-
-Pin to a current major and verify before copying — majors advance. Current majors (as of this writing):
-
-| Action | Current major |
-|---|---|
-| `actions/checkout` | `v7` |
-| `actions/setup-node` | `v7` |
-| `actions/setup-python` | `v7` |
-| `actions/github-script` | `v9` |
-| `actions/upload-artifact` | `v7` |
-| `actions/download-artifact` | `v8` |
-
-Current majors run on the **Node 24** runtime (Node 20 has been removed from runners and older action majors are effectively obsolete). For high-security repositories, pin third-party actions to a full-length commit SHA rather than a moving tag.
-
-### Workflow security essentials
-
-- Declare `permissions:` at workflow or job level and grant the least needed (default to `contents: read`).
-- Use `id-token: write` + OIDC instead of long-lived cloud secrets.
-- Never interpolate `${{ github.event.* }}` values (`title`, `body`, `head_ref`, …) directly into `run:` — pass them via `env:` and reference the shell variable.
-- Avoid `pull_request_target` and never check out fork code inside it (privilege-escalation "pwn request" risk). GitHub blocks `pull_request_target` by default in public repositories.
-
-## Code Review Guidelines
-
-### What to Look For
-- **Functionality**: Does it work as intended?
-- **Code Quality**: Is it clean and maintainable?
-- **Tests**: Are there adequate tests?
-- **Security**: Any security concerns?
-- **Performance**: Any performance issues?
-- **Documentation**: Is it well-documented?
-
-### Review Comments
-- Be constructive and specific
-- Explain the "why" behind suggestions
-- Use code examples when helpful
-- Focus on the code, not the person
-
-### Approval Criteria
-- All tests pass
-- Code follows style guidelines
-- No security vulnerabilities
-- Documentation updated
-- Backward compatibility maintained
+For current action major versions, runtime notes, and workflow security rules, see [GitHub Actions](../SKILL.md#github-actions).
 
 ## Branch Protection Rules
 
@@ -303,62 +227,7 @@ Current majors run on the **Node 24** runtime (Node 20 has been removed from run
 
 ### Configuration
 
-Branch protection is **not** configured through a `.github/branch-protection.yml` file — no such file exists. Configure it through the repository UI (Settings → Branches), the REST API, or repository/organization **rulesets**.
-
-REST API — replace branch protection (`PUT /repos/{owner}/{repo}/branches/{branch}/protection`):
-
-```bash
-curl -X PUT \
-  -H "Authorization: Bearer YOUR_TOKEN" \
-  -H "Accept: application/vnd.github+json" \
-  -H "X-GitHub-Api-Version: 2026-03-10" \
-  -H "User-Agent: my-app" \
-  https://api.github.com/repos/OWNER/REPO/branches/main/protection \
-  -d '{
-    "required_status_checks": {
-      "strict": true,
-      "checks": [{ "context": "ci/tests", "app_id": null }]
-    },
-    "enforce_admins": false,
-    "required_pull_request_reviews": {
-      "required_approving_review_count": 1,
-      "dismiss_stale_reviews": true
-    },
-    "restrictions": null,
-    "required_linear_history": true,
-    "required_conversation_resolution": true,
-    "allow_force_pushes": false,
-    "allow_deletions": false
-  }'
-```
-
-Notes:
-- Requires admin permission on the repository.
-- `required_status_checks`, `enforce_admins`, `required_pull_request_reviews`, and `restrictions` are required fields — pass `null` to disable each one.
-- Prefer `checks` (with `context` and `app_id`) over `contexts`, which is being closed down.
-- Rulesets are the newer, more flexible alternative for organization-wide policies.
-
-## Collaboration Patterns
-
-### Pair Programming via PR
-1. Both developers work on same branch
-2. Frequent commits and pushes
-3. Use PR comments for discussion
-4. Both approve before merging
-
-### Mob Programming
-1. One driver, many navigators
-2. Rotate driver frequently
-3. Share screen or use Live Share
-4. Single PR for the session
-
-### Open Source Contribution
-1. Fork the repository
-2. Clone your fork
-3. Create feature branch
-4. Make changes
-5. Push to your fork
-6. Create PR to upstream
+Configure branch protection through the repository UI (Settings → Branches), the REST API, or repository/organization rulesets. See `api-reference.md#branch-protection` for the `PUT /repos/{owner}/{repo}/branches/{branch}/protection` payload and required fields.
 
 ## Automation Scripts
 
@@ -393,5 +262,3 @@ jobs:
               assignees: ['team-lead']
             })
 ```
-
-> `actions/github-script@v9` removed `require('@actions/github')` from scripts. Use the injected `github`, `octokit`, `context`, `core`, and `getOctokit` bindings instead of importing modules.

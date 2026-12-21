@@ -19,7 +19,10 @@ curl \
 - **`Accept: application/vnd.github+json`** — current recommended media type. `application/vnd.github.v3+json` is the legacy form still accepted. Custom types use `application/vnd.github.PARAM+json` (e.g. `.diff`, `.patch`, `.raw`, `.sha`).
 - **`X-GitHub-Api-Version`** — pin an API version to avoid surprise breaking changes. Current version is **`2026-03-10`**. Requests that omit the header default to `2022-11-28` (supported until March 10, 2028). An unsupported version returns `410 Gone`.
 
-### GitHub App installation token
+### GitHub App JWT authentication
+
+Authenticate as a GitHub App with a JWT to list its installations:
+
 ```bash
 curl \
   -H "Authorization: Bearer YOUR_JWT" \
@@ -160,7 +163,7 @@ GET /repos/{owner}/{repo}/issues
 
 ## Branch Protection
 
-Branch protection is configured through the REST API or repository/organization **rulesets** — there is no `.github/branch-protection.yml` file.
+Branch protection is configured through the REST API or repository/organization **rulesets**.
 
 ```bash
 PUT /repos/{owner}/{repo}/branches/{branch}/protection

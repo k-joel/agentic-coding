@@ -5,7 +5,7 @@ Git Commit and Push Script
 This script automates the process of committing and pushing changes to a GitHub repository.
 
 Usage:
-    python push_commit.py --repo-path <path> --message <commit-message> [--branch <branch>]
+    python push_commit.py --repo-path <path> --message <commit-message> [--branch <branch>] [--init] [--all]
 
 Example:
     python push_commit.py --repo-path ./my-project --message "Initial commit" --branch main
@@ -68,30 +68,42 @@ def initialize_git_repo(path):
     
     return True
 
-def commit_and_push(path, commit_message, branch="main"):
+def commit_and_push(path, commit_message, branch=None, stage_all=False, init=False):
     """Commit changes and push to remote."""
     
     # Check if repository exists
+    initialized = False
     if not is_git_repository(path):
-        print(f"❌ Not a git repository: {path}")
-        choice = input("Initialize as new git repository? (y/n): ")
-        if choice.lower() == 'y':
+        if init:
             if not initialize_git_repo(path):
                 return False
+            initialized = True
         else:
+            print(f"❌ Not a git repository: {path} (pass --init to initialize one)")
             return False
     
-    # Add all files
+    # Stage changes (tracked files only unless --all is given)
     print("Adding files to git...")
-    stdout, stderr, returncode = run_command("git add .", cwd=path)
+    add_command = ["git", "add", "."] if stage_all else ["git", "add", "-u"]
+    stdout, stderr, returncode = run_command(add_command, cwd=path)
     if returncode != 0:
         print(f"❌ Failed to add files: {stderr}")
         return False
+    if initialized:
+        readme_path = os.path.join(path, "README.md")
+        if os.path.exists(readme_path):
+            stdout, stderr, returncode = run_command(["git", "add", "README.md"], cwd=path)
+            if returncode != 0:
+                print(f"❌ Failed to add README: {stderr}")
+                return False
     
-    # Check if there are changes to commit
-    stdout, stderr, returncode = run_command("git status --porcelain", cwd=path)
-    if not stdout:
-        print("⚠️ No changes to commit")
+    # Check if there are staged changes to commit
+    stdout, stderr, returncode = run_command(["git", "diff", "--cached", "--quiet"], cwd=path)
+    if returncode > 1:
+        print(f"❌ Failed to check staged changes: {stderr}")
+        return False
+    if returncode == 0:
+        print("⚠️ No staged changes to commit (use --all to include untracked files)")
         return True
     
     # Commit changes
@@ -107,23 +119,27 @@ def commit_and_push(path, commit_message, branch="main"):
     if not stdout:
         print("⚠️ No remote repository set. Commit was successful locally.")
         print("   To set a remote: git remote add origin <url>")
-        print("   Then push: git push -u origin main")
+        print("   Then push: git push -u origin HEAD")
         return True
+    
+    # Determine branch to push
+    if branch is None:
+        stdout, stderr, returncode = run_command(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=path)
+        if returncode != 0:
+            print(f"❌ Failed to determine current branch: {stderr}")
+            return False
+        branch = stdout.strip()
+        if branch == "HEAD":
+            print("❌ Detached HEAD; pass --branch <name> to specify the branch to push")
+            return False
     
     # Push to remote
     print(f"Pushing to remote repository...")
     stdout, stderr, returncode = run_command(["git", "push", "-u", "origin", branch], cwd=path)
     if returncode != 0:
         print(f"❌ Failed to push: {stderr}")
-        
-        # Try to set upstream if not set
-        if "no upstream branch" in stderr.lower():
-            print("Setting upstream branch...")
-            stdout, stderr, returncode = run_command(["git", "push", "--set-upstream", "origin", branch], cwd=path)
-            if returncode != 0:
-                print(f"❌ Still failed to push: {stderr}")
-                return False
-        
+        return False
+    
     print(f"✅ Successfully pushed to {branch}")
     return True
 
@@ -131,7 +147,9 @@ def main():
     parser = argparse.ArgumentParser(description="Commit and push changes to git repository")
     parser.add_argument("--repo-path", required=True, help="Path to git repository")
     parser.add_argument("--message", required=True, help="Commit message")
-    parser.add_argument("--branch", default="main", help="Branch name (default: main)")
+    parser.add_argument("--branch", default=None, help="Branch to push (default: current branch)")
+    parser.add_argument("--init", action="store_true", help="Initialize a git repository if the path is not one")
+    parser.add_argument("--all", dest="stage_all", action="store_true", help="Stage untracked files as well as tracked changes")
     
     args = parser.parse_args()
     
@@ -145,7 +163,13 @@ def main():
         return 1
     
     # Commit and push
-    success = commit_and_push(args.repo_path, args.message, args.branch)
+    success = commit_and_push(
+        args.repo_path,
+        args.message,
+        branch=args.branch,
+        stage_all=args.stage_all,
+        init=args.init
+    )
     
     if success:
         print("\n🎉 Successfully committed and pushed changes!")

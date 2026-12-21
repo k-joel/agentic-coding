@@ -1,17 +1,15 @@
 ---
 name: github
-description: Comprehensive GitHub operations including repository management, commits, pull requests, issues, and GitHub API interactions. Use when the user needs to perform any GitHub-related tasks such as creating repositories, pushing commits, managing branches, creating pull requests, managing issues, or working with GitHub Actions. This skill provides both command-line and API-based approaches for GitHub operations.
+description: "Perform GitHub operations end to end: create, clone, and configure repositories; commit, branch, push, and open, review, and merge pull requests; create and triage issues; and work with the GitHub REST and GraphQL APIs and GitHub Actions. Use this skill whenever the user wants to do something with GitHub — authenticating the GitHub CLI or a token, publishing local code to a repository, managing branches or pull requests, filing or closing issues, authoring or fixing Actions workflows, or diagnosing permissions, rate limits, and API errors. Covers both `gh`/git command-line workflows and direct API calls, and is preferred over ad-hoc curl or guesswork for any substantive GitHub task. For purely local git operations with no GitHub remote, use standard git commands without loading this skill."
 ---
 
 # GitHub Operations Skill
-
-This skill provides comprehensive guidance for performing GitHub operations including repository management, commits, branches, pull requests, issues, and GitHub API interactions.
 
 ## Quick Start
 
 ### Authentication
 
-Prefer the GitHub CLI (`gh`) — it handles auth, pagination, and formatting so you do not have to manage tokens and raw HTTP yourself.
+Prefer the GitHub CLI (`gh`) — it handles auth, pagination, and formatting, avoiding manual token and raw HTTP management.
 
 1. **GitHub CLI (`gh`)** — preferred for interactive and scripted use
 2. **Personal Access Token (PAT)** — for direct REST/GraphQL calls and headless automation
@@ -34,16 +32,11 @@ gh api user                   # works without any interactive step
 
 ### Token choice
 
-- **Fine-grained PAT** is the recommended default. It has a 30-day default expiry, scoped repository/organization permissions, and is authorized for SAML SSO at creation time. Use it unless you need a capability it does not yet cover.
-- **Classic PAT** is the fallback (e.g. write access to public repos you do not own, or the few endpoints fine-grained tokens do not cover). Classic tokens left unused for a year are auto-revoked.
+- **Fine-grained PAT** is the recommended default. It has a 30-day default expiry, scoped repository/organization permissions, and is authorized for SAML SSO at creation time. Use it unless a needed capability is not yet covered.
+- **Classic PAT** is the fallback (e.g. write access to public repos not owned by the authenticated user, or the few endpoints fine-grained tokens do not cover). Classic tokens left unused for a year are auto-revoked.
 - In GitHub Actions, use the built-in `GITHUB_TOKEN` — never a long-lived PAT — and grant it least privilege via the `permissions:` key.
 
 See `references/permissions.md` for the full scope/permission reference.
-
-### Basic Workflow
-1. Authenticate with GitHub (verify with `gh auth status` or `GET /user`)
-2. Perform the required operation (create repo, push code, etc.)
-3. Verify the operation completed successfully
 
 ## Repository Operations
 
@@ -151,26 +144,13 @@ gh issue close 456 --comment "Fixed in PR #123"
 
 ## GitHub API Operations
 
-### Recommended request headers
+### Request headers
 
-`User-Agent` is **required** — requests without it are rejected. `Accept` and the version header are strongly recommended.
-
-```bash
-curl \
-  -H "Authorization: Bearer YOUR_TOKEN" \
-  -H "Accept: application/vnd.github+json" \
-  -H "X-GitHub-Api-Version: 2026-03-10" \
-  -H "User-Agent: my-app" \
-  https://api.github.com/user
-```
-
-- `Authorization: Bearer <token>` works for fine-grained PATs, classic PATs, OAuth, GitHub App JWTs and `GITHUB_TOKEN`. (`Authorization: token <token>` also works for classic PATs, but a JWT **must** use `Bearer`.)
-- `Accept: application/vnd.github+json` is the current recommended media type. `application/vnd.github.v3+json` is the legacy form.
-- `X-GitHub-Api-Version` — pin this to avoid surprise breaking changes. Current version is `2026-03-10`; requests that omit the header default to `2022-11-28` (supported until March 2028).
+Send `User-Agent` (required), `Authorization: Bearer <token>` (a JWT must use `Bearer`), `Accept: application/vnd.github+json`, and `X-GitHub-Api-Version: 2026-03-10`. See `references/api-reference.md` for header details, token forms, and version fallback behavior.
 
 ### Using `gh api` instead of raw curl
 
-`gh api` attaches auth and headers for you and handles pagination:
+`gh api` attaches auth and headers and handles pagination:
 
 ```bash
 gh api repos/{owner}/{repo}                       # REST
@@ -243,10 +223,12 @@ Verify before pinning — majors move. `actions/github-script@v9` removed `requi
 - **Never interpolate untrusted input into `run:` blocks** — `${{ github.event.* }}` fields like `title` and `body` are attacker-controlled. Pass them through `env:` and reference the shell variable instead.
 - **Avoid `pull_request_target`** (and checking out fork code in it) — it runs with elevated privileges and enables "pwn request" attacks. GitHub blocks `pull_request_target` by default in public repositories.
 
+See `references/workflows.md` for full PR and CI workflow steps, PR/issue templates, deployment examples, and branch-protection checklists.
+
 ## Security Best Practices
 
 1. **Never commit secrets** - Use GitHub Secrets / OIDC for sensitive data
-2. **Use .gitignore** - Exclude sensitive files and build artifacts
+2. **Use .gitignore** - Exclude sensitive files and build artifacts (starter template: `assets/.gitignore`)
 3. **Branch protection** - Enable branch protection rules (or rulesets) for the main branch
 4. **Code scanning** - Enable GitHub Code Scanning for security analysis
 5. **Dependabot** - Enable Dependabot for dependency updates
@@ -257,7 +239,7 @@ Verify before pinning — majors move. `actions/github-script@v9` removed `requi
 ### Common Issues
 
 1. **Authentication failed** - Verify the token is valid and has the required scopes/permissions (`gh auth status`)
-2. **Permission denied (403)** - Check repository access rights, and whether you hit a rate limit
+2. **Permission denied (403)** - Check repository access rights and whether a rate limit was hit
 3. **Resource not accessible by integration** - The token's permissions are insufficient (common with `GITHUB_TOKEN`)
 4. **Merge conflicts** - Resolve conflicts before merging
 5. **Large files** - Use Git LFS for large files
@@ -276,19 +258,21 @@ git remote -v
 # Test GitHub CLI authentication
 gh auth status
 
-# Check rate limit (does not consume your primary quota)
+# Check rate limit (does not consume the primary quota)
 gh api /rate_limit
 ```
 
 ## Scripts
 
-This skill includes Python scripts for common GitHub operations. See the `scripts/` directory for:
-- `create_repo.py` - Create repositories programmatically
-- `push_commit.py` - Commit and push changes
+Both scripts require Python 3. `create_repo.py` also needs the `requests` package and reads its token from `GH_TOKEN` or `GITHUB_TOKEN`.
+
+- `scripts/create_repo.py` - Create a user repository through the REST API. Set `GH_TOKEN` or `GITHUB_TOKEN`, then run `python scripts/create_repo.py --help` for options (`--name`, `--description`, `--private`, `--add-readme`, `--gitignore <template>`). Example: `python scripts/create_repo.py --name my-repo --description "My repo" --private`
+- `scripts/push_commit.py` - Commit and push local changes. Use `--init` to initialize a non-repo directory first, `--all` to include untracked files, and `--branch <name>` to push a specific branch (defaults to the current branch).
 
 ## References
 
-See the `references/` directory for:
-- `api-reference.md` - Complete GitHub API reference
-- `permissions.md` - Required permissions for different operations
-- `workflows.md` - Common GitHub workflows and patterns
+Read these when you need details beyond the quick reference above:
+
+- `references/api-reference.md` - Endpoints, payloads, auth headers, rate limits, pagination, response codes, and branch-protection fields.
+- `references/permissions.md` - PAT types, classic scopes, fine-grained permissions, and permission error fixes.
+- `references/workflows.md` - PR and issue templates, CI/deployment examples, branch-protection checklists, and automation patterns.
