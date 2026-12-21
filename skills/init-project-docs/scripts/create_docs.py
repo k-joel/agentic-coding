@@ -3,10 +3,12 @@
 # and register them in the root AGENTS.md.
 #
 # Each stored header is the doc's canonical boilerplate (H1 + preamble + embedded
-# MAINTENANCE GUIDE comment + "---") plus its empty-state scaffold, so a fresh file
-# is valid per its own guide immediately. The AGENTS.md Project Docs entries are the
-# canonical entries for each doc. Docs are written under ./docs relative to the
-# current working directory (run from the project root).
+# MAINTENANCE GUIDE comment + "---"). New files also receive that doc's empty-state
+# scaffold, so a fresh file is valid per its own guide immediately. Refreshing an
+# existing file replaces only the boilerplate header and keeps the rest. The
+# AGENTS.md Project Docs entries are the canonical entries for each doc. Docs are
+# written under ./docs relative to the current working directory (run from the
+# project root).
 
 import argparse
 import sys
@@ -287,128 +289,6 @@ EXAMPLE LAYOUT (4-SPACE INDENTED)
 ---
 
 """
-HEADER_CHANGELOG = r"""# Changelog
-
-All notable changes to this project will be documented in this file.
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
-<!--
-CHANGELOG.md MAINTENANCE GUIDE (FOR AGENTS & CONTRIBUTORS)
-
-PURPOSE & SCOPE
-- Curated, reverse-chronological record of notable, user-visible changes per version.
-- Audience: human end users, operators, and developers evaluating upgrades or diagnosing
-  regressions—not a git commit dump or internal engineering diary.
-- Portable source of truth: reuse release sections from this file for GitHub Releases.
-
-UPDATE TRIGGERS
-- Update `## [Unreleased]` in the same task/session whenever you add a user-visible feature,
-  change existing behavior/API/CLI/config/defaults, deprecate or remove functionality, fix a
-  user-facing bug, or patch a security vulnerability.
-- Update on release: promote `## [Unreleased]` to a versioned section and open a new
-  `## [Unreleased]` section above it.
-- Update post-release only to mark a pulled release `[YANKED]`, record a missed release or
-  breaking change, or fix typos/broken links.
-- Before ending a session that altered user-facing behavior, verify `## [Unreleased]`
-  captures every qualifying change.
-
-INCLUSION / EXCLUSION CRITERIA
-- Include: Every notable user-visible change (features, behavior changes, deprecations,
-  removals, bug fixes, security fixes). Consistency is mandatory—an incomplete changelog
-  misleads users relying on it as the source of truth.
-- Exclude: Whitespace/formatting edits, pure internal refactors with no behavior change, merge
-  commits, work-in-progress steps, routine CI tweaks, and raw `git log` entries.
-
-STRUCTURE & FORMATTING
-- Section order: `## [Unreleased]` at the top, followed by releases newest-first
-  (`## [X.Y.Z] - YYYY-MM-DD`). Never skip a released version.
-- Dates & Versions: Strict ISO 8601 dates (`YYYY-MM-DD`) and SemVer (`MAJOR.MINOR.PATCH`:
-  breaking / backward-compatible feature / backward-compatible fix). Append `[YANKED]` to
-  pulled releases (`## [X.Y.Z] - YYYY-MM-DD [YANKED]`).
-- Categories: Under `## [Unreleased]` and each release, group bullets strictly under these
-  six `###` headings in order, omitting any empty category:
-    - `Added`      (new features)
-    - `Changed`    (changes to existing functionality)
-    - `Deprecated` (soon-to-be-removed features)
-    - `Removed`    (now-removed features)
-    - `Fixed`      (bug fixes)
-    - `Security`   (vulnerability fixes and security-relevant changes)
-- Reference links: Keep reference-style links at the bottom of the file so every heading
-  links to its comparison diff or tag (`[unreleased]` -> `vLATEST...HEAD`, `[X.Y.Z]` ->
-  `vPREV...vX.Y.Z`, initial `[X.Y.Z]` -> `releases/tag/vX.Y.Z`).
-
-QUALITY & STYLE RULES
-- Describe user-visible impact, not internal implementation; name the specific feature,
-  endpoint, flag, setting, or behavior affected.
-- Keep bullets concise (1-2 lines), match audience tone, maintain consistent tense across
-  entries, and end every bullet with a period.
-- Evidence rule: Document only changes actually implemented and verified in the code/diff;
-  never record speculative, planned, or unverified work.
-- Link to the relevant issue, PR, commit, or ADR where helpful (and credit contributors if
-  appropriate).
-- Good: `- Login timeout on mobile caused by premature token expiry. ([#456](https://github.com/org/repo/issues/456))`
-- Bad:  `- Refactored session handler.` or `- Various bug fixes and improvements.`
-
-LIFECYCLE & WORKFLOW
-- Ongoing edits: Add entries to `## [Unreleased]` as changes land, not only at release time.
-- Deprecations & Breaking Changes: Deprecate in an earlier release before removing so users
-  have a safe upgrade path. Prefix breaking changes and removals with `**BREAKING:**`, state
-  the replacement, migration path, and deadline, and pair with a `MAJOR` version bump.
-- Release-day workflow:
-  1. Confirm `## [Unreleased]` captures all notable changes since the last release.
-  2. Choose next `X.Y.Z` per SemVer.
-  3. Rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`.
-  4. Insert a fresh empty `## [Unreleased]` section directly above it.
-  5. Update bottom reference links (`[unreleased]` -> `vX.Y.Z...HEAD`; add `[X.Y.Z]`).
-  6. Review wording, `**BREAKING:**` prominence, and links before tagging.
-- Yanks & Corrections: Never silently delete a pulled release—keep it and append `[YANKED]`.
-  Only rewrite past releases to add missed releases/breaking changes, fix typos, or repair
-  broken links; never erase history.
-
-ANTI-PATTERNS
-- Dumping `git log` / raw commit messages or vague bullets ("bug fixes", "improvements").
-- Ambiguous regional dates (`03/04/26`), empty `###` headings, skipped versions, or mixed
-  formatting/tenses across releases.
-- Silent breaking changes/removals without deprecation notice or migration instructions.
-- Silently deleting yanked releases or selectively omitting notable changes.
-
-EXAMPLE LAYOUT (4-SPACE INDENTED)
-
-    ## [Unreleased]
-
-    ### Added
-
-    - User profile export in JSON format via `/v2/export`. ([#489](https://github.com/org/repo/pull/489))
-
-    ## [2.0.0] - 2026-03-15
-
-    ### Removed
-
-    - **BREAKING:** Legacy `/v1/export` endpoint. Migrate to `/v2/export`.
-
-    ### Fixed
-
-    - Login timeout on mobile devices during token refresh. ([#456](https://github.com/org/repo/issues/456))
-
-    ## [1.0.1] - 2026-02-01 [YANKED]
-
-    ### Security
-
-    - Patched token validation bypass in OAuth callback.
-
-    [unreleased]: https://github.com/org/repo/compare/v2.0.0...HEAD
-    [2.0.0]: https://github.com/org/repo/compare/v1.0.1...v2.0.0
-    [1.0.1]: https://github.com/org/repo/compare/v1.0.0...v1.0.1
-    [1.0.0]: https://github.com/org/repo/releases/tag/v1.0.0
--->
-
----
-
-## [Unreleased]
-
-"""
 HEADER_DECISIONS = r"""# Architecture Decision Records
 
 Concise record of current, architecturally significant choices in this project—capturing the context, decision, and trade-offs behind non-obvious structure and dependencies. Read the relevant entry before modifying or reverting established behavior.
@@ -539,15 +419,10 @@ EXAMPLE LAYOUT (4-SPACE INDENTED)
 
 ---
 
-## Entries
-
-| ADR | Decision |
-|---|---|
-
 """
 HEADER_GLOSSARY = r"""# Glossary
 
-A searchable index of a code workspace so an assistant can find symbols and code without reading whole files.
+Canonical ubiquitous-language reference for this project: one preferred term per concept, its definition, and rejected aliases under `_Avoid_`.
 
 <!--
 GLOSSARY.md MAINTENANCE GUIDE (FOR AGENTS & CONTRIBUTORS)
@@ -555,7 +430,6 @@ GLOSSARY.md MAINTENANCE GUIDE (FOR AGENTS & CONTRIBUTORS)
 PURPOSE & SCOPE
 - Canonical ubiquitous-language reference for this repository/context, written for developers and AI agents.
 - Not a user guide, API reference, changelog, or general software engineering dictionary.
-- If GLOSSARY-MAP.md exists at the repo root, keep this file strictly scoped to this context; otherwise, this is the single repo glossary.
 
 UPDATE TRIGGERS
 Update this file in the same task/PR before concluding whenever you:
@@ -620,8 +494,6 @@ EXAMPLE LAYOUT (4-SPACE INDENTED)
 
 ---
 
-## Language
-
 """
 HEADER_ISSUES = r"""# Issues
 
@@ -656,8 +528,9 @@ STRUCTURE & FORMATTING
 - Top-level sections: `# Issues`, short preamble, this guide, then `## Open`.
 - Always keep `## Open` present, even when empty (leave no entries beneath it).
   Never create a `## Closed` or `## Resolved` section.
-- ID scheme: `ISS-NNN` using the next free positive integer (`max open n + 1`,
-  or `1` if none exist). Never reuse an ID referenced in open work.
+- ID scheme: `ISS-NNN` using the next positive integer above every ID ever
+  used (check git history if the current entries do not show it; start at `1`).
+  Never reuse retired IDs or renumber existing entries.
 - Entry order: Ascending `ISS-NNN` under `## Open`.
 - Required fields per entry (exact order, four bullets):
   - `Symptom`: Observable error, failing command, or broken behavior.
@@ -706,8 +579,6 @@ EXAMPLE LAYOUT (4-SPACE INDENTED)
 -->
 
 ---
-
-## Open
 
 """
 HEADER_NOTES = r"""# Notes
@@ -806,7 +677,7 @@ INCLUSION / EXCLUSION CRITERIA
 
 STRUCTURE & FORMATTING
 - Single H1: Keep `# Runbook` as the only H1 in the file.
-- Summary Index Table: Maintain `| RUN | Procedure |` under `## Entries` in ascending numeric order. Every row must link to its section anchor (`[NNN](#run-nnn-yyy-mm-dd-risk-kebab-case-title)`).
+- Summary Index Table: Maintain `| RUN | Procedure |` under `## Entries` in ascending numeric order. Every row must link to its section anchor (`[NNN](#run-nnn-yyyy-mm-dd-risk-kebab-case-title)`).
 - File order: visible preamble -> this comment -> `## Entries` index table -> `## RUN-NNN ...` sections in ascending ID order.
 - IDs: sequential 3-digit zero-padded IDs (`RUN-NNN`, starting at 001). Assign the next free ID. Never renumber entries or reuse retired IDs.
 - Entry heading: `## RUN-NNN (YYYY-MM-DD) (<RISK>): <imperative task>` (append `[DRAFT]` if untested).
@@ -841,7 +712,7 @@ EXAMPLE LAYOUT (4-SPACE INDENTED)
 
     | RUN | Procedure |
     |---|---|
-    | [001](#run-001-yyy-mm-dd-risk-imperative-task) | <imperative task> |
+    | [001](#run-001-yyyy-mm-dd-operator-imperative-task) | <imperative task> |
 
     ---
 
@@ -872,11 +743,6 @@ EXAMPLE LAYOUT (4-SPACE INDENTED)
 -->
 
 ---
-
-## Entries
-
-| RUN | Procedure |
-|---|---|
 
 """
 HEADER_TECH_DEBT = r"""# Technical Debt Tracker
@@ -977,7 +843,8 @@ Optional Quantitative Scoring (for `P0`/`P1` or tie-breaking when real telemetry
 STRUCTURE & FORMATTING
 Keep these exact 2 top-level `##` headings in order. Never delete a required heading; if a section has no entries, write `_None._` (and omit empty table headers):
 1) `## Entries`
-   - Markdown table of ALL non-terminal items (`Status` not `Done` or `Won't Fix`).
+   - Markdown table of ALL active items (delete an item once it is resolved or
+     declined; never keep terminal rows).
    - Exact columns: `| ID | Priority | Status | Category | Subcategory | Item | Location | Effort | Impact | Updated |`
    - Strict sort order: (1) Priority `P0`→`P3`, (2) Effort ascending `XS`→`XL` (break ties by higher CoD/WSJF if recorded, then ID ascending).
 2) `## Debt Details`
@@ -988,7 +855,7 @@ Keep these exact 2 top-level `##` headings in order. Never delete a required hea
 Formatting Conventions:
 - IDs: `DEBT-NNN` (zero-padded sequence >=3 digits starting at `001`; e.g., `DEBT-001`). Monotonic; NEVER reuse retired IDs.
 - Dates: Strict ISO-8601 `YYYY-MM-DD`.
-- Status Lifecycle: Active (`Identified`, `Analyzed`, `Prioritized`, `Planned`, `In Progress`, `Review`) → Terminal (`Done`, `Won't Fix`).
+- Status Lifecycle: Active (`Identified`, `Analyzed`, `Prioritized`, `Planned`, `In Progress`, `Review`). Resolving or declining an item deletes it from the ledger; no terminal status is stored.
 - Locations & Cross-links: Repo-relative paths with line ranges in backticks (e.g., `` `src/auth/login.ts:45-120` ``); cite only verified files, ADRs, or issue IDs.
 
 QUALITY & STYLE RULES
@@ -1001,7 +868,7 @@ LIFECYCLE & WORKFLOW
 - Add: Assign next unused `DEBT-NNN`; set `Identified` (or `Analyzed`/`Prioritized` once scored); add row to `## Entries`, add block to `## Debt Details`.
 - Promote / Edit: Advance `Status` (`Identified`→`Analyzed`→`Prioritized`→`Planned`→`In Progress`→`Review`); bump `Updated`; keep `## Entries` and `## Debt Details` synchronized.
 - Decompose (`L`/`XL`): Create `XS`-`M` child `DEBT-NNN` entries referencing the parent ID; delete the oversized parent to avoid double-counting.
-- Retire (`Done` / `Won't Fix`): Local-markdown entries do NOT auto-close on PR merge. Delete the entire `### DEBT-NNN` block and its `## Entries` row once the fix is verified (or the item is declined), either in the fixing commit/PR or manually afterward.
+- Retire (resolved / declined): Local-markdown entries do NOT auto-close on PR merge. Delete the entire `### DEBT-NNN` block and its `## Entries` row once the fix is verified (or the item is declined), either in the fixing commit/PR or manually afterward.
 
 ANTI-PATTERNS
 - Logging speculative debt without inspecting code/output, or leaving stale `Location` paths after refactors.
@@ -1035,25 +902,10 @@ EXAMPLE LAYOUT (4-SPACE INDENTED)
 
 ---
 
-## Entries
-
-_None._
-
-## Debt Details
-
-_None._
-
 """
 HEADER_TOOLS = r"""# Tools
 
-Development helper scripts live in [`tools/`](../tools/) (top level). This file is the
-inventory and the reference for agents deciding whether a new script is needed.
-
-**Before writing any new tool, check this inventory.** If an existing tool can do the job,
-use it instead of adding another script. Existing tools may be extended with more features
-as long as the additions fit the purpose the tool was designed for. **Whenever a tool is
-created or modified, this document must be updated in the same session** so the inventory
-stays current.
+Development helper scripts live in [`tools/`](../tools/) (top level). This file is their inventory.
 
 <!--
 TOOLS.md MAINTENANCE GUIDE (FOR AGENTS & CONTRIBUTORS)
@@ -1121,17 +973,23 @@ EXAMPLE LAYOUT (4-SPACE INDENTED)
 
 ---
 
-## Inventory
-
-_No tools registered._
-
 """
+
+SCAFFOLDS = {
+    "arch": "",
+    "decisions": "## Entries\n\n| ADR | Decision |\n|---|---|\n\n",
+    "glossary": "## Language\n\n",
+    "issues": "## Open\n\n",
+    "notes": "",
+    "runbook": "## Entries\n\n| RUN | Procedure |\n|---|---|\n\n",
+    "tech-debt": "## Entries\n\n_None._\n\n## Debt Details\n\n_None._\n\n",
+    "tools": "## Inventory\n\n_No tools registered._\n\n",
+}
 
 AGENTS_HEADING = "## Project Docs"
 AGENTS_INTRO = "Read the relevant doc before planning or reporting work:"
 AGENTS_ENTRIES = {
     "arch": "- [docs/ARCH.md](docs/ARCH.md) — the live architecture overview (topology, data flow, domain/data model, component design, testing). **Important:** update it whenever the project's structure, runtime topology, interfaces, schema, or behaviour changes; when the document and the code disagree, the code wins.",
-    "changelog": "- [docs/CHANGELOG.md](docs/CHANGELOG.md) — the user-facing, curated history of notable changes. **It must be updated after every agent session**.",
     "decisions": '- [docs/DECISIONS.md](docs/DECISIONS.md) — architecture decision records (ADRs) in compressed form: the "why" behind structural, architectural, and dependency choices. **Read the relevant entry before changing behaviour that looks unusual, and add an entry for every new architectural decision.**',
     "glossary": "- [docs/GLOSSARY.md](docs/GLOSSARY.md) — canonical domain terms; use its vocabulary in code, docs, and summaries.",
     "issues": "- [docs/ISSUES.md](docs/ISSUES.md) — the ongoing issue tracker. **Add every issue, bug or defect flagged during an LLM session here — even if it is only mentioned in passing in the summary — and delete the entry once it is fixed.**",
@@ -1157,7 +1015,6 @@ AGENTS_FILE = Path("AGENTS.md")
 
 DOCS = [
     ("arch", "ARCH.md", HEADER_ARCH),
-    ("changelog", "CHANGELOG.md", HEADER_CHANGELOG),
     ("decisions", "DECISIONS.md", HEADER_DECISIONS),
     ("glossary", "GLOSSARY.md", HEADER_GLOSSARY),
     ("issues", "ISSUES.md", HEADER_ISSUES),
@@ -1174,9 +1031,10 @@ def build_parser():
         description=(
             "Create or refresh the standard project docs in docs/ with their canonical "
             "headers, and register them in AGENTS.md. Use --<name> with no value to "
-            "create a new doc; pass N (the last line of the old header) to replace the "
-            "first N lines of an existing doc. --agents replaces AGENTS.md lines "
-            "BEGIN:END with the Project Docs section; -1 creates a skeleton AGENTS.md."
+            "create a new doc; pass N (the last line of the old header, its --- "
+            "separator) to replace the first N lines of an existing doc. --agents "
+            "replaces AGENTS.md lines BEGIN:END with the Project Docs section while "
+            "preserving entries for unflagged docs; -1 creates a skeleton AGENTS.md."
         ),
     )
     parser.add_argument(
@@ -1198,7 +1056,9 @@ def build_parser():
             type=int,
             metavar="N",
             dest=flag.replace("-", "_"),
-            help="create or refresh " + filename + " (N = last line of the old header)",
+            help="create or refresh "
+            + filename
+            + " (N = last line of the old header, its --- separator)",
         )
     return parser
 
@@ -1214,44 +1074,75 @@ def _compose(header, rest, eol):
     return _encode(text, eol)
 
 
-def _agents_block_lines(flagset):
+def _looks_like_header(prefix_lines):
+    stripped = [line.strip() for line in prefix_lines if line.strip()]
+    return (
+        bool(stripped)
+        and stripped[0].startswith("# ")
+        and any(line == "---" for line in stripped)
+        and any("<!--" in line for line in stripped)
+    )
+
+
+def _agents_block_lines(flagset, preserved=None, extra=()):
+    preserved = preserved or {}
     lines = [AGENTS_HEADING, "", AGENTS_INTRO]
     for flag, _filename, _header in DOCS:
         if flag in flagset:
             lines.append(AGENTS_ENTRIES[flag])
+        elif flag in preserved:
+            lines.append(preserved[flag])
+    lines.extend(extra)
     return lines
 
 
-def _handle_agents(value, selected):
+def _extract_agent_entries(section_lines):
+    preserved = {}
+    extra = []
+    for line in section_lines:
+        if not line.lstrip().startswith("- "):
+            continue
+        for flag, filename, _header in DOCS:
+            if f"docs/{filename}" in line:
+                preserved.setdefault(flag, line)
+                break
+        else:
+            extra.append(line)
+    return preserved, extra
+
+
+def _plan_agents(value, selected):
     flagset = {flag for flag, _filename, _header, _n in selected}
-    if not flagset:
-        print(
-            "note: no document flags given; the Project Docs section will list no entries",
-            file=sys.stderr,
-        )
-    block = _agents_block_lines(flagset)
     if value == "-1":
         if AGENTS_FILE.exists():
             print(
                 "error: AGENTS.md already exists; pass --agents BEGIN:END to update it",
                 file=sys.stderr,
             )
-            return 1
+            return None, 1
+        if not flagset:
+            print(
+                "note: no document flags given; the Project Docs section will list no entries",
+                file=sys.stderr,
+            )
+        block = _agents_block_lines(flagset)
         text = AGENTS_SKELETON_HEAD + "\n".join(block) + "\n\n" + AGENTS_SKELETON_TAIL
-        AGENTS_FILE.write_bytes(_encode(text, "\n"))
-        print("created AGENTS.md")
-        return 0
+        return (AGENTS_FILE, _encode(text, "\n"), "created AGENTS.md"), 0
     begin_s, sep, end_s = value.partition(":")
     if not sep or not begin_s.isdigit() or not end_s.isdigit():
         print(f"error: --agents expects BEGIN:END or -1, got: {value}", file=sys.stderr)
-        return 1
+        return None, 1
     begin, end = int(begin_s), int(end_s)
     if not AGENTS_FILE.exists():
         print(
             "error: AGENTS.md not found; pass --agents -1 to create it", file=sys.stderr
         )
-        return 1
-    raw = AGENTS_FILE.read_bytes().decode("utf-8")
+        return None, 1
+    try:
+        raw = AGENTS_FILE.read_bytes().decode("utf-8")
+    except UnicodeDecodeError:
+        print("error: AGENTS.md is not valid UTF-8", file=sys.stderr)
+        return None, 1
     eol = "\r\n" if "\r\n" in raw else "\n"
     lines = raw.splitlines()
     if begin < 1 or begin > len(lines) + 1 or end < begin - 1 or end > len(lines):
@@ -1259,7 +1150,15 @@ def _handle_agents(value, selected):
             f"error: --agents {value} is out of range: AGENTS.md has {len(lines)} lines",
             file=sys.stderr,
         )
-        return 1
+        return None, 1
+    existing_section = lines[begin - 1 : end] if end >= begin else []
+    preserved, extra = _extract_agent_entries(existing_section)
+    if not flagset and not preserved and not extra:
+        print(
+            "note: no document flags given; the Project Docs section will list no entries",
+            file=sys.stderr,
+        )
+    block = _agents_block_lines(flagset, preserved, extra)
     out = lines[: begin - 1]
     if out and out[-1] != "":
         out.append("")
@@ -1268,12 +1167,11 @@ def _handle_agents(value, selected):
     if after and after[0] != "":
         out.append("")
     out += after
-    AGENTS_FILE.write_bytes(_encode("\n".join(out) + "\n", eol))
     if end == begin - 1:
-        print(f"updated AGENTS.md (inserted before line {begin})")
+        message = f"updated AGENTS.md (inserted before line {begin})"
     else:
-        print(f"updated AGENTS.md (replaced lines {begin}:{end})")
-    return 0
+        message = f"updated AGENTS.md (replaced lines {begin}:{end})"
+    return (AGENTS_FILE, _encode("\n".join(out) + "\n", eol), message), 0
 
 
 def main(argv=None):
@@ -1301,6 +1199,7 @@ def main(argv=None):
             "no document selected: use --list, --agents, or one of --arch ... --tools"
         )
 
+    plan = []
     errors = 0
     for flag, filename, header, n in selected:
         path = DOCS_DIR / filename
@@ -1310,9 +1209,8 @@ def main(argv=None):
                     f"note: {path.as_posix()} does not exist; ignoring line argument {n}",
                     file=sys.stderr,
                 )
-            DOCS_DIR.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(_compose(header, None, "\n"))
-            print(f"created {path.as_posix()}")
+            data = _compose(header + SCAFFOLDS[flag], None, "\n")
+            plan.append((path, data, f"created {path.as_posix()}"))
             continue
         if n is None:
             print(
@@ -1322,7 +1220,12 @@ def main(argv=None):
             )
             errors += 1
             continue
-        raw = path.read_bytes().decode("utf-8")
+        try:
+            raw = path.read_bytes().decode("utf-8")
+        except UnicodeDecodeError:
+            print(f"error: {path.as_posix()} is not valid UTF-8", file=sys.stderr)
+            errors += 1
+            continue
         eol = "\r\n" if "\r\n" in raw else "\n"
         lines = raw.splitlines()
         if n < 1 or n > len(lines):
@@ -1333,13 +1236,29 @@ def main(argv=None):
             )
             errors += 1
             continue
-        path.write_bytes(_compose(header, lines[n:], eol))
-        print(f"updated {path.as_posix()} (replaced {n} lines)")
+        if not _looks_like_header(lines[:n]):
+            print(
+                f"warning: {path.as_posix()} lines 1..{n} do not look like a generated "
+                "header (H1, maintenance guide comment, --- separator); double-check N",
+                file=sys.stderr,
+            )
+        data = _compose(header, lines[n:], eol)
+        plan.append((path, data, f"updated {path.as_posix()} (replaced {n} lines)"))
 
     if agents_value is not _ABSENT:
-        errors += _handle_agents(agents_value, selected)
+        agents_plan, agents_errors = _plan_agents(agents_value, selected)
+        errors += agents_errors
+        if agents_plan is not None:
+            plan.append(agents_plan)
 
-    return 1 if errors else 0
+    if errors:
+        return 1
+
+    for path, data, message in plan:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        print(message)
+    return 0
 
 
 if __name__ == "__main__":
