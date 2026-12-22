@@ -98,11 +98,6 @@ If the work spans multiple subsystems or sessions, has genuinely parallelizable 
 phased dependency ordering, flag that explicitly to the user during review so they can break it
 into smaller plans before executing.
 
-At any phase, ask the user when missing reproduction steps, severity, expected behavior, scope, or
-architecture would materially affect the plan. Use sensible repo-consistent defaults for trivial
-details. If the user asks to proceed without answering, record that as an **explicitly marked
-unconfirmed assumption** in `## Context & Goal` or `## Design & Approach`.
-
 ## Plan Workflow
 
 ### Phase 1: Initial Understanding
@@ -113,37 +108,70 @@ unconfirmed assumption** in `## Context & Goal` or `## Design & Approach`.
    broad or multi-area, with distinct focuses such as existing patterns, tests, and dependency
    boundaries; issue parallel calls in a single message; additional focused rounds if needed for
    very wide refactors).
-3. Ask the user to resolve material ambiguities before designing, using `question`.
+3. Collect material ambiguities and missing information to resolve in Phase 2; do not design
+   around unknowns.
 
-### Phase 2: Design & Decomposition
+### Phase 2: Question Rounds (All Plans)
+
+Run batched grilling rounds for every plan — new and updated — before designing, and re-enter them
+whenever a later phase exposes a new material ambiguity. The goal is a plan an isolated implementer
+can execute without guessing.
+
+- Treat unresolved choices as a decision tree. The **frontier** is every question whose
+  prerequisites are already settled.
+- Ask only questions that materially affect the plan: missing reproduction steps, severity,
+  expected behavior, scope, architecture, file boundaries, acceptance criteria, or verification.
+  Never ask facts the input, codebase, or project docs already answer; turn conflicts between
+  sources into specific questions. Use sensible repo-consistent defaults for trivial details.
+- Batch independent frontier questions per round using the `question` tool; if the tool caps
+  questions per call, split the frontier across consecutive calls. Put the recommended default
+  first, labeled `(Recommended)`, with brief trade-offs when non-obvious. Use multi-select only
+  when options genuinely combine.
+- Start each new round with a concise Markdown summary of locked-in decisions. Recompute the
+  frontier after every answer, flag contradictions against earlier decisions, and never re-ask
+  settled items. For updates, treat decisions already recorded in the existing plan as settled
+  and question only new or changed decisions.
+- Stop when the frontier is empty. If the user asks to proceed without answering, record each
+  unanswered choice as an **explicitly marked unconfirmed assumption** in `## Context & Goal` or
+  `## Design & Approach`.
+- Record every confirmed decision in `## Context & Goal` (confirmed decisions) or
+  `## Design & Approach`. Leave no unresolved ambiguity, placeholder, or `TBD` in
+  action-bearing sections beyond explicitly marked unconfirmed assumptions.
+
+### Phase 3: Design & Decomposition
 
 1. Evaluate trade-offs fitting the task type (feature: simplicity vs. performance vs.
    maintainability; bug fix: root cause vs. workaround vs. prevention; refactor: minimal change
    vs. clean architecture).
 2. Ground the design in verified filenames, symbols, and conventions from Phase 1.
 3. Draft the recommended approach and validate edge cases and constraints.
+4. If design exposes a new material ambiguity, re-enter **Phase 2** and update the design with the
+   answers before proceeding.
 
-### Phase 3: Verification Review
+### Phase 4: Verification Review
 
 Re-read critical files to verify exact signatures, types, and invariants, confirm every planned
 path and command exists against the actual codebase, and check alignment with the user's request
-without scope creep.
+without scope creep. Confirm every action-bearing section is free of unresolved ambiguity or
+placeholders, and that every assumption the plan relies on is either a confirmed decision from
+**Question Rounds** or an explicitly marked unconfirmed assumption; if anything is unresolved,
+re-enter **Phase 2** before writing.
 
-### Phase 4: Write Final Plan
+### Phase 5: Write Final Plan
 
 Write or update the plan file per **Plan File Info** and **Plan Structure** using `write` (new
 plan) or `edit` (in-place update). Keep it concise enough to scan quickly yet concrete enough to
 execute without re-planning.
 
-### Phase 5: Hard Stop Gate (Mandatory)
+### Phase 6: Hard Stop Gate (Mandatory)
 
 Immediately after writing or updating the plan file:
 
 1. Stop calling `read`, `glob`, `grep`, `write`, `edit`, `subagent`, `shell`, and `webfetch`; the
    review question in step 3 is the only remaining tool call.
 2. Post a short review message in chat:
-   - *Simple:* saved file path + 3–5 bullet summary (include any explicitly marked assumptions or
-     scope warnings).
+   - Saved file path + 3–5 bullet summary (include any explicitly marked assumptions or scope
+     warnings).
 3. Ask the user once with the `question` tool whether to **refine the plan** or **approve it for
    execution**.
 4. Wait for the user's response. If they choose to refine, apply the requested revisions and

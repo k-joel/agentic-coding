@@ -157,11 +157,6 @@ Use these exact `##` headings in order:
    commands (from project docs, instruction files like `AGENTS.md`/`CLAUDE.md`, and package
    manifests) before finalizing. Never invent paths or commands.
 
-At any phase, ask the user when missing reproduction steps, severity, expected behavior, scope, or
-architecture would materially affect the plan. Use sensible repo-consistent defaults for trivial
-details. If the user asks to proceed without answering, record that as an **explicitly marked
-unconfirmed assumption** in `## Context & Goal` or `## Design & Approach`.
-
 ## Plan Workflow
 
 ### Phase 1: Initial Understanding
@@ -171,36 +166,71 @@ unconfirmed assumption** in `## Context & Goal` or `## Design & Approach`.
    subagents (1 when scope is narrow/known; up to 3 when broad or multi-area, with distinct focuses
    such as existing patterns, tests, and dependency boundaries; additional focused rounds if needed
    for very wide refactors).
-3. Ask the user to resolve material ambiguities before designing.
+3. Collect material ambiguities and missing information to resolve in Phase 2; do not design
+   around unknowns.
 
-### Phase 2: Design & Decomposition
+### Phase 2: Question Rounds (All Plans)
+
+Run batched grilling rounds for every plan — Simple (inline) and Complex (wave), new and updated —
+before designing, and re-enter them whenever a later phase exposes a new material ambiguity. The
+goal is a plan an isolated implementer can execute without guessing.
+
+- Treat unresolved choices as a decision tree. The **frontier** is every question whose
+  prerequisites are already settled.
+- Ask only questions that materially affect the plan: missing reproduction steps, severity,
+  expected behavior, scope, architecture, file boundaries, wave dependencies, acceptance
+  criteria, or verification. Never ask facts the input, codebase, or project docs already answer;
+  turn conflicts between sources into specific questions. Use sensible repo-consistent defaults
+  for trivial details.
+- Batch independent frontier questions per round using the interactive question tool (apply the
+  **Boundaries** fallback when unavailable or capped). Put the recommended default first, labeled
+  `(Recommended)`, with brief trade-offs when non-obvious. Use multi-select only when options
+  genuinely combine.
+- Start each new round with a concise Markdown summary of locked-in decisions. Recompute the
+  frontier after every answer, flag contradictions against earlier decisions, and never re-ask
+  settled items. For updates, treat decisions already recorded in the existing plan as settled
+  and question only new or changed decisions.
+- Stop when the frontier is empty. If the user asks to proceed without answering, record each
+  unanswered choice as an **explicitly marked unconfirmed assumption** in `## Context & Goal` or
+  `## Design & Approach`.
+- Record every confirmed decision in `## Context & Goal` (confirmed decisions) or
+  `## Design & Approach`. Leave no unresolved ambiguity, placeholder, or `TBD` in
+  action-bearing sections beyond explicitly marked unconfirmed assumptions.
+
+### Phase 3: Design & Decomposition
 
 1. Evaluate trade-offs fitting the task type (feature: simplicity vs. performance vs.
    maintainability; bug fix: root cause vs. workaround vs. prevention; refactor: minimal change
    vs. clean architecture).
 2. Ground the design in verified filenames, symbols, and conventions from Phase 1.
 3. Draft the recommended approach and validate edge cases and constraints.
-4. If **Complex**, apply **Wave Decomposition Rules** to produce the summary table and
+4. If design or wave decomposition exposes a new material ambiguity, re-enter **Phase 2** and
+   update the design with the answers before proceeding.
+5. If **Complex**, apply **Wave Decomposition Rules** to produce the summary table and
    self-contained wave briefs.
 
-### Phase 3: Verification Review
+### Phase 4: Verification Review
 
 Re-read critical files to verify exact signatures, types, and invariants, confirm every planned
 path and command exists against the actual codebase, and check alignment with the user's request
-without scope creep. For Complex plans, also confirm the plan satisfies the **Wave Decomposition
-Rules** and **Plan Structure** brief template, including:
+without scope creep. Confirm every action-bearing section is free of unresolved ambiguity or
+placeholders, and that every assumption the plan relies on is either a confirmed decision from
+**Question Rounds** or an explicitly marked unconfirmed assumption; if anything is unresolved,
+re-enter **Phase 2** before writing. For Complex plans, also confirm the plan satisfies the **Wave
+Decomposition Rules** and **Plan Structure** brief template, including:
 
 - The dependency graph is acyclic, and every `Blocked By` ID exists in
   `### Dependency & Wave Summary`.
 - Each wave's `Execution Wave` number is strictly greater than all of its blockers' wave numbers.
-- Every wave brief follows the template and carries all context needed to execute independently.
+- Every wave brief follows the template, carries all context needed to execute independently, and
+  contains no unconfirmed assumptions beyond those explicitly marked.
 
-### Phase 4: Write Final Plan
+### Phase 5: Write Final Plan
 
 Write or update the plan file per **Plan File Info** and **Plan Structure**. Keep it concise
 enough to scan quickly yet concrete enough to execute without re-planning.
 
-### Phase 5: Hard Stop Gate (Mandatory)
+### Phase 6: Hard Stop Gate (Mandatory)
 
 Immediately after writing or updating the plan file:
 
