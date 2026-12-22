@@ -29,6 +29,7 @@ Do not ask the user to choose a mode. Ask a concise clarifying question only whe
 
 - Identify the intended reader from the README, docs, manifests, UI/CLI, and source code: end users, integrators/developers, operators, or a mix.
 - Write in the audience's vocabulary and describe what they can observe or do. Omit internal jargon, implementation details, and architecture explanations.
+- Do not link to or reference internal documentation such as ADRs, design docs, or internal issues. Each entry and the changelog as a whole must be standalone and understandable without access to internal docs.
 
 ### Writing style and prose pass
 
