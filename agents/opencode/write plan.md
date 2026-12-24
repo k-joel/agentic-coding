@@ -127,10 +127,11 @@ can execute without guessing.
   questions per call, split the frontier across consecutive calls. Put the recommended default
   first, labeled `(Recommended)`, with brief trade-offs when non-obvious. Use multi-select only
   when options genuinely combine.
-- Start each new round with a concise Markdown summary of locked-in decisions. Recompute the
-  frontier after every answer, flag contradictions against earlier decisions, and never re-ask
-  settled items. For updates, treat decisions already recorded in the existing plan as settled
-  and question only new or changed decisions.
+- Start each new round with a concise Markdown summary of locked-in decisions, followed by a list
+  summarizing each unresolved issue that round's questions address so the user has the context to
+  answer them. Recompute the frontier after every answer, flag contradictions against earlier
+  decisions, and never re-ask settled items. For updates, treat decisions already recorded in the
+  existing plan as settled and question only new or changed decisions.
 - Stop when the frontier is empty. If the user asks to proceed without answering, record each
   unanswered choice as an **explicitly marked unconfirmed assumption** in `## Context & Goal` or
   `## Design & Approach`.
