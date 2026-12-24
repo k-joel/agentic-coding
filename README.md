@@ -104,10 +104,18 @@ npx skills add k-joel/agentic-coding --skill qt-coding-guide
 
 ### write-changelog
 
-Creates or updates a concise, user-facing `CHANGELOG.md` following Keep a Changelog. Initializes a new changelog or appends user-relevant entries under Unreleased while preserving existing release history.
+Creates or updates a concise, user-facing `CHANGELOG.md` following Keep a Changelog 2.0.0. Initializes a new changelog or appends user-relevant entries under Unreleased while preserving existing release history.
 
 ```bash
 npx skills add k-joel/agentic-coding --skill write-changelog
+```
+
+### write-for-humans
+
+Edits a target text to remove AI writing tells and hollow content while keeping its facts, voice, and protected content. Covers blog posts, emails, documentation, and other prose.
+
+```bash
+npx skills add k-joel/agentic-coding --skill write-for-humans
 ```
 
 ### write-plan
@@ -116,6 +124,14 @@ Decomposes bug reports, issue tracker items, or refactors into a self-contained 
 
 ```bash
 npx skills add k-joel/agentic-coding --skill write-plan
+```
+
+### write-readme
+
+Creates or updates a concise, user-facing `README.md` that takes a new reader from "What is this?" to a working first result. Handles create, update, and review modes, preserves accurate existing content, and verifies commands, links, claims, and rendering.
+
+```bash
+npx skills add k-joel/agentic-coding --skill write-readme
 ```
 
 ### write-spec
