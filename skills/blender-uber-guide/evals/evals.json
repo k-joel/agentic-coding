@@ -1,0 +1,346 @@
+{
+  "skill_name": "blender-uber-guide",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "My Blender MCP tools stopped working after I rebooted. `blender` still appears in `opencode.json`, but `mcp list` does not show it connected and every scene call times out. I'm on Windows with Blender 5.3 installed. Walk me through how to diagnose and fix the connection, and list the exact checks I should run before trying any Blender work again.",
+      "expected_output": "An ordered diagnostic answer grounded in the setup guide: confirms the Blender 5.3+ GUI and the MCP Bridge Server inside the add-on preferences are running, checks TCP 127.0.0.1:9876 with PowerShell and identifies its owning process, verifies the blender server entry in opencode.json (venv blender-mcp.exe command, cwd, protocol field) and `mcp list`, keeps the separate stdio server registration, avoids editing service.json, and re-runs the five-step preflight (tool discovery, blend path info, objects summary, execute_blender_code 5.3+ version smoke test, screenshot smoke test) before any scene mutation. Notes screenshots require the interactive GUI and that a missing tools namespace means the server is not registered or not connected.",
+      "files": [],
+      "expectations": [
+        "The response checks that Blender 5.3+ is running interactively with the MCP Bridge Server started in the add-on preferences, not merely the add-on enabled.",
+        "The response includes a PowerShell check for a listener on TCP port 9876 and its owning process, and points configuration changes at opencode.json rather than service.json.",
+        "The response requires the ordered preflight (tool discovery, read-only summary calls, execute_blender_code returning a 5.3+ version, screenshot smoke test) before any scene mutation, and mentions checking `mcp list` for a connected blender server."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "In a fresh Blender scene, do a quick scene audit with the read-only MCP summary tools, create a 1 m cube named GEO-crate, scale it to (2, 1, 0.5) and bake that scale into the mesh data (avoid transform_apply), save a checkpoint copy to C:/work/checkpoints/audit_v01.blend without changing the currently open file path, switch the viewport to Material Preview, and report the object's vertex count, final dimensions, saved path, current filepath, and viewport shading.",
+      "expected_output": "Uses the official read-only summary tools first, then execute_blender_code to create GEO-crate, bake scale with Matrix.Diagonal plus data.update()/view_layer.update(), save with bpy.ops.wm.save_as_mainfile(filepath=..., check_existing=False, copy=True), and set VIEW_3D shading to MATERIAL with scene lights and world. Returns a JSON-serialisable result with object name, vertex count (8), dimensions (2.0, 1.0, 0.5), scale reset to (1, 1, 1), the checkpoint existing on disk, the open filepath unchanged by copy=True, and shading 'MATERIAL'. The checkpoint file exists.",
+      "files": [],
+      "expectations": [
+        "GEO-crate exists as a mesh with 8 vertices, object scale (1, 1, 1), and dimensions approximately 2.0 x 1.0 x 0.5 m.",
+        "The checkpoint C:/work/checkpoints/audit_v01.blend exists on disk and the open file path did not change to the checkpoint (copy=True).",
+        "The viewport 3D area shading type is set to MATERIAL, and the run used the official read-only summary tools before mutating the scene."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Model a 1 m hard-surface housing: add a cube named GEO-housing sitting on z=0.5, cut a vertical cylindrical vent through its top with a separate closed cutter CUT-vent, then apply the midpoly hard-surface stack with an angle-limited bevel (0.005 m, 3 segments, 30 degrees) and weighted normals using the bundled apply_stack tool. Show me a viewport screenshot of the result.",
+      "expected_output": "GEO-housing is a 1 m cube at (0, 0, 0.5) with a separate closed cylinder CUT-vent piercing the top face; apply_stack.run(objects=['GEO-housing'], cutters=['CUT-vent'], preset='midpoly', width=0.005, segments=3, angle=30.0) returns ok true with HS_Bool_CUT-vent, HS_Bevel (limit_method='ANGLE', angle_limit=30 degrees, segments=3) and HS_WeightedNormal stacked in that order; the cutter is display WIRE, hide_render=True and visible_shadow=False; a VIEW_3D screenshot is attached and visually shows the cut housing.",
+      "files": [],
+      "expectations": [
+        "Objects GEO-housing and CUT-vent exist; CUT-vent is a separate closed mesh with hide_render true and wire display.",
+        "GEO-housing has Boolean, Bevel and Weighted Normal modifiers in that order, with Bevel limit_method 'ANGLE', angle_limit 30 degrees, width 0.005 m and 3 segments; apply_stack reports ok true.",
+        "A viewport screenshot or render was produced and inspected, showing the housing with the vent cut and beveled edges."
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Start from an icosphere named GEO-blob (subdivisions 3, radius 1). Using the bundled sculpt tools, voxel-remesh it at 0.05 with 2 smoothing iterations, apply the stack, then retopologize a low-poly copy with auto_retopo using decimate to a 1500-triangle budget. Report the low object name, faces/triangles before and after, and render a wireframe review sheet of the low mesh so I can check the topology.",
+      "expected_output": "sculpt_ops.run(objects=['GEO-blob'], ops=['remesh=0.05', 'smooth=2', 'apply']) returns ok true with base/evaluated counts reported; auto_retopo.run(objects=['GEO-blob'], method='decimate', tris=1500) returns ok true with objects['GEO-blob']['low'] captured (typically GEO-blob_low), tris_after <= 1500, and the source hidden in viewport and render; a review_shots wireframe sheet PNG for the low object exists and is inspected.",
+      "files": [],
+      "expectations": [
+        "sculpt_ops returns ok true and GEO-blob is voxel-remeshed and smoothed with the modifier stack applied.",
+        "auto_retopo returns ok true with the returned low object present in bpy.data.objects, tris_after <= 1500, and the source GEO-blob hidden in viewport and render.",
+        "A wireframe review_shots PNG of the low mesh exists on disk and was inspected."
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Add a 1 m cube named SM_Crate_low, unwrap and pack it with uv_pack using the smart method at 2048 px with a 12 px margin, then measure and set its texel density to 512 px/m at 2048 px. Assign a temporary checker material, take a Material Preview screenshot, and report the UV maps, px/m before and after, and whether the result fits in 0-1 UV space.",
+      "expected_output": "uv_pack.run(objects=['SM_Crate_low'], method='smart', res=2048, margin_px=12) returns ok true with objects['SM_Crate_low']['uv_maps'] containing UVMap; texel_density.run(objects=['SM_Crate_low'], res=2048) reports px_per_m, island_min, island_max and islands; texel_density.run(..., set=512) returns pass true with after.px_per_m close to 512 and after.fits_0_1 true; a ShaderNodeTexChecker material is assigned and a VIEW_3D Material Preview screenshot is attached showing evenly sized checks.",
+      "files": [],
+      "expectations": [
+        "SM_Crate_low has an active UV map and uv_pack reports ok true with method 'smart'.",
+        "texel_density set=512 at res 2048 returns pass true with after.fits_0_1 true and after.px_per_m within 5% of 512.",
+        "A checker material is assigned to SM_Crate_low and a Material Preview screenshot showing the UV checker was produced."
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Make the 1 m UV sphere named GEO-hero look like brushed steel: create a material named MAT-frame_steel_brushed with one Principled BSDF, Metallic 1.0, Roughness 0.25, and the measured linear F0 steel base color (0.560, 0.570, 0.580). Assign it to the whole object, check the material and mesh with qa_check, and show me a Material Preview screenshot.",
+      "expected_output": "GEO-hero uses MAT-frame_steel_brushed on every face; the material has one Principled BSDF wired to Material Output with Metallic exactly 1.0, Roughness 0.25, Base Color (0.560, 0.570, 0.580, 1.0) and is created with bpy.data.materials.new without touching use_nodes; qa_check returns pass true with no material/texture errors; a Material Preview screenshot is attached and inspected.",
+      "files": [],
+      "expectations": [
+        "Material MAT-frame_steel_brushed exists with a single Principled BSDF whose Metallic is 1.0, Roughness is 0.25 and Base Color is approximately (0.56, 0.57, 0.58, 1.0).",
+        "GEO-hero's material slots resolve to MAT-frame_steel_brushed for all faces and qa_check reports ok true and pass true.",
+        "A viewport screenshot with shading type MATERIAL was produced showing the sphere."
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Save a working copy to C:/work/bake/bake_test.blend, then bake a 2 m cube pair: low mesh SM_Crate with a Smart UV unwrap and a matching high mesh Crate_high with a small bevel or displacement difference. Run bake_maps for normal and ao at 256 px, 8 samples and 4 px margin into //bake_test, then confirm both PNGs exist, are 256x256 and are not flat single-colour images.",
+      "expected_output": "bake_maps.run(low='SM_Crate', high=['Crate_high'], maps=['normal', 'ao'], res=256, samples=8, margin_px=4, out='//bake_test') returns ok true with device, extrusion and maps containing normal and ao paths; both PNG files exist under the blend-relative bake_test folder, load as 256x256 images with non-zero bytes, and their pixel variance is non-zero (not blank); the blend file is saved and the low mesh keeps its UVs.",
+      "files": [],
+      "expectations": [
+        "bake_maps returns ok true with device, extrusion and map paths reported for both normal and ao.",
+        "T_<name>_N.png and T_<name>_AO.png exist under the bake_test output folder, are 256x256 pixels and non-empty.",
+        "Both baked images have non-zero pixel variance when loaded in Blender, confirming they are not flat/blank bakes."
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Create a 1 m plane named Panel and add an editable Geometry Nodes modifier with gn_builder that subdivides it by an exposed integer input 'Steps' (default 1, range 0-4). Set Steps to 2, confirm the evaluated mesh has 25 vertices and 16 faces while the source mesh stays 4 vertices and 1 face, then set Steps back to 0 and confirm it returns to 4 vertices and 1 face. Show me a screenshot.",
+      "expected_output": "gn_builder.run(spec=..., apply_to='Panel', set=['Steps=2']) returns ok true with tree, nodes, links, modifier and evaluated {'verts': 25, 'faces': 16}; the source mesh data still has 4 vertices and 1 face; changing the modifier input through mod.properties.inputs.<identifier>.value returns to 4 vertices / 1 face at Steps=0; Panel has a NODES modifier pointing at the generated GeometryNodeTree and a viewport screenshot is attached.",
+      "files": [],
+      "expectations": [
+        "A GeometryNodeTree generated by gn_builder is attached to Panel as a NODES modifier and the gn_builder result reports ok true, evaluated verts 25 and evaluated faces 16 at Steps=2.",
+        "The source Panel mesh data retains 4 vertices and 1 face, and setting Steps=0 gives evaluated counts 4 vertices and 1 face.",
+        "A viewport screenshot showing the subdivided Panel was produced and inspected."
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Light a 1 m cube hero named GEO-hero sitting on a 30 m ground plane GEO-ground. Build a three-point studio rig scaled to the subject using area lights named LGT-key, LGT-fill and LGT-rim aimed at the hero, add a soft SUN named LGT-sun so the distant ground is not left dark blue at the horizon, reset the world to a neutral studio background, and render a 512x512 EEVEE proof still to C:/work/lighting/proof.png. Report light energies, distances, and whether the render exists.",
+      "expected_output": "GEO-hero is lit by AREA lights LGT-key, LGT-fill and LGT-rim aimed at the subject center with energies scaled to its bounds (key > rim > fill, fill about 30% of key, rim about 80% of key), a SUN light LGT-sun with energy about 1.5-1.9 and soft angle, and a rebuilt neutral world; the proof render C:/work/lighting/proof.png exists on disk, is 512x512 and was visually inspected showing a lit cube and an evenly lit ground.",
+      "files": [],
+      "expectations": [
+        "Lights LGT-key, LGT-fill and LGT-rim exist as AREA lights aimed at GEO-hero's world bounds center, with key energy greater than fill energy and rim energy between fill and key.",
+        "A SUN light named LGT-sun exists with energy between 1.0 and 2.5 and a soft angle, and the scene world has a linked Background node.",
+        "C:/work/lighting/proof.png exists, is 512x512 pixels, and was inspected as a valid lit render."
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Create a 2 m wide, 1 m tall object named GEO-hero at the origin. Fit a new perspective camera named CAM-hero with a 70 mm lens, azimuth 30 degrees, elevation 15 degrees, minimum fill 0.9 and a 5% safe margin using camera_frame, activate it as the scene camera, audit it, and render a 640x480 framing check to C:/work/camera/framing.png.",
+      "expected_output": "camera_frame.run(objects=['GEO-hero'], create='CAM-hero', lens=70, azimuth=30, elevation=15, activate=True, min_fill=0.9) returns ok true, created 'CAM-hero', pass true, fill >= 0.9 and no failed frames; scene.camera is CAM-hero; a follow-up audit over the camera returns pass true with failed_count 0; the framing PNG exists, is 640x480 and was inspected with the subject comfortably inside the safe area.",
+      "files": [],
+      "expectations": [
+        "CAM-hero exists, scene.camera is CAM-hero, its lens is 70 mm and its type is PERSP.",
+        "camera_frame reports ok true, pass true, fill >= 0.9 and failed_count 0 for the audit of GEO-hero.",
+        "C:/work/camera/framing.png exists, is 640x480 pixels and was inspected showing GEO-hero fully framed inside the margins."
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "Configure this simple scene for an EEVEE still: render 640x360, 16 TAA samples, AgX view transform with the 'AgX - Medium High Contrast' look, PNG output set via media_type IMAGE before file_format, and render the active camera to an explicit path C:/work/render/hero_eevee.png with write_still=True. Also save a 4-frame PNG sequence at 50% resolution to C:/work/render/seq/frame_#### for frames 1-4 at 24 fps using render_batch. Report engine, look, file paths, byte sizes, and whether the files changed on disk.",
+      "expected_output": "scene.render.engine is 'BLENDER_EEVEE' with scene.eevee.taa_render_samples = 16, view_transform 'AgX', look 'AgX - Medium High Contrast', image_settings.media_type 'IMAGE' before file_format 'PNG'; hero_eevee.png exists at 640x360 with non-zero bytes and a fresh mtime; render_batch with engine BLENDER_EEVEE, frames 1-4, percent 50, res (640, 360) writes four non-empty PNG frames under C:/work/render/seq and reports ok true, engine, res, files and sec_per_image; both outputs were inspected.",
+      "files": [],
+      "expectations": [
+        "Scene settings report engine BLENDER_EEVEE, taa_render_samples 16, view_transform AgX and look 'AgX - Medium High Contrast'.",
+        "C:/work/render/hero_eevee.png exists, is 640x360 pixels and has non-zero size.",
+        "render_batch returns ok true with four written frame files for frames 1-4 at 320x180 pixels (50% of 640x360) and all files exist non-empty."
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "On a saved scene with a small emissive sphere, add a reversible named compositor effect 'Finish' using composite.py with exposure 0.25, saturation 0.95, bloom 0.08 and threshold 2.0. Inspect the effect stack to confirm it is enabled for render with a linked output, render the same frame before and after to C:/work/comp/before.png and after.png with an explicit render call, then remove the effect and confirm the stack no longer contains it.",
+      "expected_output": "composite.run(apply=True, name='Finish', exposure=0.25, saturation=0.95, bloom=0.08, threshold=2.0) returns ok true with changed 'Finish', enabled true, effects containing Finish with render true and output_linked true and no warnings; the before/after PNGs exist and differ; composite.run() inspection shows the effect; composite.run(remove=True, name='Finish') returns ok true and removes Finish from effects, restoring the original stack.",
+      "files": [],
+      "expectations": [
+        "composite.run(apply=True, name='Finish', ...) returns ok true with changed 'Finish', enabled true, and a Finish effect showing render true and output_linked true.",
+        "Before and after renders exist at C:/work/comp/before.png and C:/work/comp/after.png with non-zero size and different pixel content.",
+        "After composite.run(remove=True, name='Finish'), the Finish effect is absent from scene.compositor_effects and composite's inspection reports no warnings about it."
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "Animate a 1 m cube named GEO-prop at 24 fps between frames 1 and 25: key sparse rotations 0 degrees at frame 1, 20 degrees at frame 7, 45 degrees at frame 13, 20 degrees at frame 19 and 0 degrees again at frame 25 on rotation_euler X, with Bezier auto-clamped handles. Then run loop_check on the action and render frames 1, 13 and 25 to C:/work/anim/check_####.png using explicit render calls. Report the action name, channelbag curve count, loop_check pass/loops/hitches, and frame files.",
+      "expected_output": "GEO-prop has a slotted action with keys at frames 1, 7, 13, 19, 25 on rotation_euler X using Bezier/AUTO_CLAMPED interpolation; frame range 1-25 at 24 fps; loop_check.run(object='GEO-prop', action=<action name>) returns ok true with loops true, pass true and no hitches after any tangent fix; three rendered PNG frames exist at C:/work/anim/check_0001.png, check_0013.png and check_0025.png and frame 13 visibly shows the rotated cube.",
+      "files": [],
+      "expectations": [
+        "GEO-prop's action has rotation_euler X F-curves with keys at 1, 7, 13, 19 and 25, frame_end 25 and fps 24, with AUTO_CLAMPED Bezier keys.",
+        "loop_check reports loops true and pass true with an empty hitches list for GEO-prop's action.",
+        "C:/work/anim/check_0001.png, check_0013.png and check_0025.png exist non-empty and frame 13 shows the cube rotated further than frame 1."
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "Create a simple 2 m tall humanoid block mesh named Body and build a Rigify rig for it: add a basic_human metarig fitted to Body, place the joints inside the mesh, generate the control rig, build the GAME_<rig> game skeleton, bind Body with bind_mesh (limit 4), run rig_check with profile 'game', then generate the QA stress poses and render frames 1, 10 and 20 to C:/work/rig/stress_####.png. Report the rig name, bone counts, unweighted vertices, and rig_check pass.",
+      "expected_output": "rigify_build adds a basic_human metarig fitted to Body, generates a control rig with non-zero bones, and builds GAME_<rig>; bind_mesh returns ok true with unweighted_verts == 0 and max_influences <= 4 for Body; rig_check returns ok true with pass true and no errors for profile 'game'; stress_poses creates QA_Stress with missing_roles empty and renders the stress frames; prerequisite: the bundled Rigify add-on must be available - mark the Rigify portion SKIP with the reason if it cannot be enabled on this Blender build.",
+      "files": [],
+      "expectations": [
+        "A generated Rigify control rig and a GAME_<rig> armature exist in the scene with non-zero bone counts.",
+        "bind_mesh reports unweighted_verts 0 and max_influences <= 4 for Body, and rig_check returns pass true with an empty errors list.",
+        "QA_Stress exists with an empty missing_roles list and the rendered stress frames exist and were inspected; if Rigify cannot be enabled, the eval is reported SKIP with the specific reason."
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "Dress and groom a simple character you build in-script: a UV-mapped, fully weighted 2 m blocky Body (armature with deform bones and vertex groups, horizontal loop cuts at the torso band) plus a UV-mapped UV sphere head named Head. Use garment.py to extract a fitted shirt shell named Shirt from the torso band (zmin 1.0, zmax 1.8) with offset 0.03 and thickness 0.005, transferring weights and binding to the armature, then run the rest-pose check. Add a short hair groom named Hair to Head with groom.py (length 0.08, density 500, children 10000, viewport 0.2) and render a Material Preview screenshot.",
+      "expected_output": "garment.run(body='Body', zmin=1.0, zmax=1.8, name='Shirt', offset=0.03, thickness=0.005) returns ok true with garment 'Shirt', region_verts > 0, non-empty vertex_groups, armature set, and a rest-pose penetration check reporting poke_verts 0 (or a reviewed warning with explanation); Shirt has Solidify/Armature modifiers; groom.run(surface='Head', name='Hair', length=0.08, density=500, children=10000, viewport=0.2) returns ok true with curves > 0, a Principled Hair material, and live hair curve modifiers; a Material Preview screenshot shows the dressed character.",
+      "files": [],
+      "expectations": [
+        "garment.run returns ok true with garment Shirt, region_verts greater than 0, vertex_groups non-empty and armature set to Body's armature.",
+        "Shirt exists in bpy.data.objects with an Armature modifier targeting the character armature and no reported rest-pose poke-through (poke_verts 0) when the check runs.",
+        "groom.run returns ok true with curves greater than 0, a CURVES object named Hair in the scene and an assigned hair material; a Material Preview screenshot was produced."
+      ]
+    },
+    {
+      "id": 16,
+      "prompt": "Run a cheap rigid-body drop: a 0.5 m cube named Crate starting at z=1.5 above a 4 m x 4 m x 0.1 m passive floor named Floor whose top is at z=0. Use sim_setup with rigid active Crate, passive Floor, density 500, frames 1-30, bake and to-keys. Report the estimated mass, final frame, Crate's final location and min_z, and save the working copy to C:/work/sim/drop.blend.",
+      "expected_output": "sim_setup.run(rigid=True, active=['Crate'], passive=['Floor'], density=500, frames=[1, 30], bake=True, to_keys=True) returns ok true with rigid mass > 0, final_frame 30, evaluation 'sequential', baked_to_keyframes containing Crate, and result['Crate']['min_z'] close to the floor top (around 0, not below -0.05); Crate has its rigid body removed, rotation_mode QUATERNION and keyed location/rotation_quaternion on frames 1-30; the saved blend C:/work/sim/drop.blend exists.",
+      "files": [],
+      "expectations": [
+        "sim_setup returns ok true with final_frame 30, rigid mass > 0 for Crate and baked_to_keyframes containing Crate.",
+        "Crate's final evaluated min_z is at or above the floor top within tolerance (>= -0.05 m) and its final Z location is lower than its starting z=1.5.",
+        "Crate has rotation_mode QUATERNION with keyed location and rotation_quaternion channels, and C:/work/sim/drop.blend exists."
+      ]
+    },
+    {
+      "id": 17,
+      "prompt": "Generate a 100 m ridged terrain named Terrain_Valley with resolution 65, height 12 m, seed 7 and the auto material, then scatter one rock prototype (a small rock mesh named Proto_Rock at ground origin in a Rocks collection) across it with scatter.py at density 0.02, min_distance 4, max_slope 35, seed 7, exporting the points to C:/work/env/rocks.json. Also validate a 4 x 0.5 x 2 m wall module named SM_Wall_4m whose bounding-box minimum sits at the origin using kit_check with grid 0.5, pivot 'corner' and texture 2048. Report terrain tris/height range, scatter instance count, and kit_check pass/warnings.",
+      "expected_output": "terrain.run returns ok true with object Terrain_Valley, tris 8192 (2 x (65-1)^2), height_range_m within 0..12 and ENV_Slope/ENV_Height point attributes present; scatter.run returns ok true with instances > 0, samples > 0, slope_max_deg <= 35, and C:/work/env/rocks.json exists with points; kit_check.run returns ok true with pass true for SM_Wall_4m (no errors, warnings reviewed) and SM_Wall_4m dimensions 4 x 0.5 x 2 m with applied transforms and origin at the bbox minimum corner.",
+      "files": [],
+      "expectations": [
+        "terrain.run reports ok true with tris 8192 and the Terrain_Valley mesh carries ENV_Slope and ENV_Height attributes.",
+        "scatter.run reports ok true with instances greater than 0, slope_max_deg <= 35, and the exported points JSON file exists with at least one instance.",
+        "kit_check.run reports ok true and pass true for SM_Wall_4m with no errors and its pivot at the bounding-box minimum."
+      ]
+    },
+    {
+      "id": 18,
+      "prompt": "Set up a simple rainy golden-hour street test at meter scale with a ground plane Ground, a wall Wall (both with Principled materials) and a camera. Use scene_mood with time golden and fog visibility 300 without a generated grade, then add moderate rain with precipitation.py (loop 48 frames, distance 12, seed 7, ground Ground, no splash) and apply wet surfaces with surface_weather.py (wetness 0.7, puddles 0.5, ripples 0.4) to Ground and Wall. Add a single lightning flash at frame 24 with the sky flash disabled, then render frame 24 to C:/work/weather/storm.png and report the returned fog density, rain count/loop frames, affected materials and lightning flashes.",
+      "expected_output": "scene_mood.run(time='golden', fog_visibility=300, grade=False) returns ok true with a fog object whose density is about 0.013 (3.912 / 300) and visibility 300; precipitation.run(type='rain', intensity='moderate', loop_frames=48, distance=12, seed=7, ground=['Ground'], splash=False) returns ok true with count > 0, loop_frames 48 and Ground included in its ground collision targets; surface_weather.run(objects=['Ground', 'Wall'], wetness=0.7, puddles=0.5, ripples=0.4) returns ok true with materials listing the wrapped materials; lightning.run(frames=[24], sky=False) returns ok true with flash_frames [24] and no sky_flash key; C:/work/weather/storm.png exists and was inspected.",
+      "files": [],
+      "expectations": [
+        "scene_mood returns ok true with a fog density within 2% of 0.01304 and visibility_m 300.",
+        "precipitation returns ok true with count > 0, loop_frames 48 and Ground included in its ground collision targets, and surface_weather returns ok true with non-empty materials.",
+        "lightning returns ok true with flash_frames equal to [24] and no sky_flash, and the rendered frame C:/work/weather/storm.png exists non-empty and was inspected."
+      ]
+    },
+    {
+      "id": 19,
+      "prompt": "Prepare a beveled 0.6 x 0.5 x 0.9 m crate named SM_Crate (roughly 300-1500 triangles, UV unwrapped, single Principled material, transforms applied) for a web delivery: create collapse LODs with make_lods (ratios 0.5 0.25 0.125, rename on), measure budgets with mesh_stats against the 'web' preset, export LOD0 and LOD1 with export_asset preset 'web' to the absolute path C:/work/export/Crate.glb, then verify the GLB headless with check_export --require-pass --dimensions 0.6 0.5 0.9 --max-tris 3000 --max-materials 2 --require uv materials --names SM_Crate_LOD0. Report LOD triangle counts, mesh_stats total_tris/pass, export warnings and the check_export result.",
+      "expected_output": "make_lods returns ok true with lods['SM_Crate_LOD0'] containing LOD0, LOD1, LOD2 and strictly decreasing triangle counts, source renamed SM_Crate_LOD0; mesh_stats on SM_Crate_LOD0 and SM_Crate_LOD1 reports budget within web limits (pass true, no budget.over items) or explicit accepted overages; export_asset returns ok true with files[0].ok true, GLB at C:/work/export/Crate.glb and objects listing only SM_Crate_LOD0 and SM_Crate_LOD1; check_export run in a background Blender process returns ok true and pass true with tris <= 3000, dimensions within 1% of 0.6 x 0.5 x 0.9 and required uv/materials satisfied.",
+      "files": [],
+      "expectations": [
+        "make_lods returns ok true and LOD0/LOD1/LOD2 exist with strictly decreasing triangle counts, with the source renamed SM_Crate_LOD0.",
+        "export_asset returns ok true, the GLB file exists at C:/work/export/Crate.glb with non-zero bytes, and files[0].objects lists SM_Crate_LOD0 and SM_Crate_LOD1.",
+        "check_export (launched headless, not via execute_blender_code) returns ok true and pass true with imported tris <= 3000, dimensions within tolerance and names SM_Crate_LOD0 present."
+      ]
+    },
+    {
+      "id": 20,
+      "prompt": "Build a clean 0.8 x 0.8 x 0.8 m cube crate named GEO-crate with a Smart UV unwrap and a Principled material, resting on z=0. Run qa_check with profile 'game' on it, render solid and wire review_shots contact sheets to C:/work/qa/solid.png and C:/work/qa/wire.png, and report the verdict in the accepted/rejected format with measured errors, warnings, tris and sheet paths.",
+      "expected_output": "qa_check.run(objects=['GEO-crate'], profile='game') returns ok true, pass true, errors empty and skipped empty, with objects['GEO-crate'] reporting verts, faces, tris, one UV map and materials; review_shots returns ok true for solid and wire modes with sheet PNGs existing and non-empty; the final report follows the accepted/rejected template (verdict, asset, checks run, errors, warnings, skipped, visual review, not covered, next action) and does not claim engine or slicer coverage.",
+      "files": [],
+      "expectations": [
+        "qa_check returns ok true with pass true, errors [] and skipped [] for GEO-crate under the game profile.",
+        "Both review_shots sheets C:/work/qa/solid.png and C:/work/qa/wire.png exist non-empty and were inspected.",
+        "The report uses the guide's verdict format and states the checks run, warnings disposition, measured counts and residual uncertainty."
+      ]
+    },
+    {
+      "id": 21,
+      "prompt": "I want to test the multi-view registration and contour pipeline with a synthetic turnaround. Generate three 512x512 sheets: front with a centered 200x100 px white rectangle on black, side with a centered 100x100 px white rectangle, and top with a centered 200x100 px white rectangle. Register them at ortho_scale 2.0 with shared orthographic cameras CAM_front, CAM_side and CAM_top, verify the shared-axis dimensions with view_constraint_report.py, then build a filled contour mesh named GEO_body from the front sheet at the registered frame with front-projected UVs and verify its X/Z dimensions match the front sheet.",
+      "expected_output": "The three sheets are written as 512x512 PNGs; view_constraint_report.py run with host Python on the measured bboxes reports all_pass true and no conflicts (front/top width 200 px, front/side height 100 px, side/top depth 100 px); CAM_front, CAM_side and CAM_top are ORTHO cameras with ortho_scale 2.0 and the documented view rotations; GEO_body is a mesh with an active front-projected UV layer, X width about 0.78125 m and Z height about 0.390625 m (2.0 / 512 x pixels), boundary in the X/Z plane and face normals pointing toward the front camera on -Y.",
+      "files": [],
+      "expectations": [
+        "view_constraint_report.py reports all_pass true with no conflicts for front 200x100, side 100x100 and top 200x100 bboxes.",
+        "CAM_front, CAM_side and CAM_top exist as ORTHO cameras with ortho_scale 2.0 and the standard view rotations.",
+        "GEO_body exists with a UV layer, X extent about 0.78125 m, Z extent about 0.390625 m and Y extent 0 (flat in the X/Z plane)."
+      ]
+    },
+    {
+      "id": 22,
+      "prompt": "Build a source-locked reconstruction test from a synthetic 512x512 front reference PNG you generate with two separate white silhouette shapes on a transparent background: a 160x120 px body rectangle centered at (256, 256) and a 40x40 px badge square centered at (150, 180). Write reference_manifest.json declaring 2 structural parts with front_mask_iou_min 0.90, create a hidden REF- front reference object, build two front-locked structural meshes with full-image front-projected UVs named GEO-body and GEO-badge, and demonstrate the fail-before-export gate refusing export while the manifest count disagrees (set to 3) and reporting no part-count failure when the manifest expects 2. Report part count, mesh extents, REF- hide_render state and gate outcome.",
+      "expected_output": "A 512x512 RGBA reference PNG with the two white shapes exists; reference_manifest.json records 2 expected structural parts, primary_view front and thresholds; a REF- front reference object exists and does not render; GEO-body and GEO-badge are front-locked X/Z meshes with full-image front-projected UVs and recorded boundary loops whose pixel-to-world mapping follows scale = world_width / 512; the export gate snippet from the guide raises 'Refusing export' including 'part count 2 != manifest 3' when the manifest count is 3, and with count 2 its result reports actual_primary_parts 2 with no part-count failure (remaining missing validation overlay artifacts may still block a real export).",
+      "files": [],
+      "expectations": [
+        "reference_manifest.json exists with expected_primary_parts.count 2 and front_mask_iou_min 0.90, and the synthetic reference PNG exists at 512x512 RGBA.",
+        "Objects GEO-body and GEO-badge exist as meshes in the front X/Z plane with UV layers and recorded boundary loops; the REF- reference object exists with hide_render true.",
+        "The fail-before-export gate reports a part-count failure for manifest count 3 versus 2 actual parts and raises 'Refusing export', while with manifest count 2 actual_primary_parts equals 2 and no part-count failure is reported."
+      ]
+    },
+    {
+      "id": 23,
+      "prompt": "Test the offline validation helpers with synthetic reports: write a multiview_fit_report JSON with three views and explicit flags - front reference bbox [64,128,384,256] passing both flags, side reference bbox [128,128,128,256] failing both flags, top reference bbox [64,128,384,384] passing both flags - plus a texture and lighting report for the front view with supplemental_maps_connected false and original object_iou_bright_mask 0.71. Write source and product landmark JSONs at 1024x1024 where light_leaf_tip is at (500, 300) in source and (510, 305) in product, while eye_left exists only in the source. Run fit_repair_queue.py writing ALIGNMENT_REPAIR_QUEUE.json and ALIGNMENT_REPAIR_METHOD.md, and landmark_fit_report.py with 20 px tolerance; report the queue item IDs and blockers, source_conflict, and landmark all_pass.",
+      "expected_output": "ALIGNMENT_REPAIR_QUEUE.json exists with a non-null source_conflict conflict object (side_depth_height_ratio 0.5, top_depth_width_ratio 1.0, difference 0.5; stdout reports source_conflict true) and items R0-source-conflict, R2-side-bbox (blocked by R0-source-conflict), R4-front-supplemental-maps and R5-front-look-original (blocked by R2-front-bbox and R4-front-supplemental-maps); ALIGNMENT_REPAIR_METHOD.md is written with the strategy statement and each item's stage, scope, dependencies and acceptance gate; landmark_fit_report reports tolerance_px 20, all_pass false, light_leaf_tip passing with distance about 11.18 px and eye_left status missing_product; both helpers were run directly with host Python, never through run_in_blender.py or inside Blender.",
+      "files": [],
+      "expectations": [
+        "ALIGNMENT_REPAIR_QUEUE.json exists with a non-null source_conflict conflict object (stdout reports source_conflict true) and contains R0-source-conflict, R2-side-bbox, R4-front-supplemental-maps and R5-front-look-original, with R2-side-bbox blocked_by containing R0-source-conflict.",
+        "ALIGNMENT_REPAIR_METHOD.md exists and includes the strategy statement and each queue item's dependencies and acceptance gate.",
+        "landmark_fit_report reports all_pass false with eye_left status missing_product and light_leaf_tip passing within the 20 px tolerance (distance about 11.18 px); both helpers were invoked with host Python, not through run_in_blender.py."
+      ]
+    },
+    {
+      "id": 24,
+      "prompt": "I have a Gaussian splat capture at C:/captures/scan.ply (a standard Gaussian PLY with x/y/z, f_dc_0..2, opacity, scale_0..2 and rot_0..3 fields). Check the file header only with a 3,000,000 point budget first, then import it natively, audit validity and opacity range, and make a hidden filtered copy named Trimmed keeping points with opacity at least 0.02 inside the bounds -2 -2 0 2 2 3. Report header points/fields, imported object name and point count, invalid points, kept count, and the copy name. If no capture exists at that path, mark the eval SKIP with the missing-file reason instead of fabricating a splat.",
+      "expected_output": "Prerequisite: an existing Gaussian PLY or SPZ capture at C:/captures/scan.ply (no capture is bundled) - otherwise SKIP with reason. When present: splat.run(file='C:/captures/scan.ply', header_only=True, max_points=3000000) returns ok true, native true, header.format 'PLY', points reported and missing_fields empty, pass true; splat.run(file=..., max_points=3000000) returns ok true with a POINTCLOUD object whose data type is GAUSSIAN_SPLAT, point count matching header points and pass true; splat.run(object=<imported>, min_opacity=0.02, bounds=[-2,-2,0,2,2,3], copy='Trimmed') returns ok true with hidden_copy 'Trimmed', a new hidden Trimmed object with no modifiers, kept <= points, and the source left untouched; saving uses bpy.ops.wm.save_as_mainfile(copy=True) or the runner's --save.",
+      "files": [],
+      "expectations": [
+        "splat header check returns ok true, native true, pass true with header.format 'PLY' and missing_fields empty (or the eval is reported SKIP with the missing-capture reason).",
+        "The imported native Gaussian splat point cloud exists with data type GAUSSIAN_SPLAT, point count matching header points and audit invalid_points 0 with pass true.",
+        "The filtered copy Trimmed exists hidden in viewport and render with kept points <= source points, no modifiers, and the source object remains unmodified."
+      ]
+    },
+    {
+      "id": 25,
+      "prompt": "Create two 320x180 test stills of a cube (a wide shot and a closer shot) rendered to C:/work/vse/wide.png and C:/work/vse/close.png, then use vse_edit.py to assemble an edit in a new scene named 'Edit': clips in that order with 1 second stills, 6-frame crossfade, title 'Studio Series', 24 fps, render an H.264 MP4 to C:/work/vse/cut.mp4. Report the clip placements, frame_end, strips, output path and byte size, and verify the file exists and loads in Blender as a movie clip.",
+      "expected_output": "Both still PNGs exist at 320x180; vse_edit.run(clips=['C:/work/vse/wide.png', 'C:/work/vse/close.png'], fps=24, resolution=(320, 180), crossfade=6, still_seconds=1.0, title='Studio Series', out='C:/work/vse/cut.mp4', render=True, scene='Edit') returns ok true with scene 'Edit', two clip placements where the second includes crossfade 6 and starts 6 frames before the first clip's end handle, frame_end equal to the max exclusive right handle minus 1, strips >= 4 including title, out at C:/work/vse/cut.mp4 and bytes > 0; the MP4 exists with size matching bytes and loads as a MovieClip at 320x180 with frame_duration consistent with frame_end.",
+      "files": [],
+      "expectations": [
+        "vse_edit returns ok true with scene 'Edit', clips listing two stills and the second clip crossfade equal to 6, and strips >= 4 (clips, dissolve, title).",
+        "C:/work/vse/cut.mp4 exists with non-zero size matching the returned bytes and loads in Blender as a movie clip at 320x180 pixels.",
+        "The edit result reports frame_end equal to the maximum exclusive right handle minus 1 and the returned clip starts/ends are consistent with a 6-frame overlap."
+      ]
+    },
+    {
+      "id": 26,
+      "prompt": "Create a 1 m UV sphere named Figure with a simple colored Principled material and an active camera. Apply a toon look with toon_setup.py: 3 bands, rim 0.3, outline 0.004 m, and Grease Pencil Line Art enabled with radius 0.002. Save a working copy, render a 512x512 preview to C:/work/npr/toon.png, then remove the look with --remove and --line-art on the same objects and verify the original surface, view transform and modifiers are restored. Report applied objects, materials, view transform, outline modifier, line art object and removal result.",
+      "expected_output": "toon_setup.run(objects=['Figure'], bands=3, rim=0.3, outline=0.004, line_art=True, line_radius=0.002) returns ok true with objects ['Figure'], materials containing the sphere material, view_transform 'Standard', outline modifier NPR_Outline thickness 0.004 and line_art object NPR_LineArt; the render exists at 512x512 and shows hard cel bands and an outline; removal on the same objects returns ok true with removed entries, Figure's original material surface link restored, NPR_Outline modifier and NPR_OutlineNormal attribute absent, NPR_LineArt cleared, and view transform restored to the previous value (AgX).",
+      "files": [],
+      "expectations": [
+        "Apply result reports ok true, objects ['Figure'], view_transform 'Standard', outline thickness 0.004 and a generated Line Art object name.",
+        "Figure has an NPR_Outline Solidify modifier and a material slot with NPR_M_Outline after apply, and the toon preview C:/work/npr/toon.png exists at 512x512 and was inspected.",
+        "After removal with line_art true, NPR_Outline is gone, NPR_LineArt is cleared, and scene.view_settings.view_transform is restored to 'AgX'."
+      ]
+    },
+    {
+      "id": 27,
+      "prompt": "Scaffold a new Blender 5.3 extension add-on from the skill's addon_template into ./offset_tool: keep the template offset operator behavior but rename the identity to id/package offset_tool and prefix OFFSETTOOL consistently across the manifest, class names, operator id, panel button, menu callback, scene property and preferences. Verify it headless with check_addon using --require-pass and --exercise, then (if installing into this test Blender is allowed) enable it in the running Blender and confirm through execute_blender_code that the add-on registers, the offset_selected operator moves a temporary probe Empty by 0.25 m on X and returns FINISHED, and disabling leaves no registered panel or scene property. Report the check_addon JSON fields and live probe result.",
+      "expected_output": "The copied add-on folder has blender_manifest.toml (id 'offset_tool', type 'add-on', blender_version_min '5.3.0'), __init__.py, operators.py and ui.py with consistent OFFSETTOOL names and package-relative imports; check_addon run headless via run_in_blender.py (never inside execute_blender_code) returns ok true and pass true with stage 'complete', cycles 2, id 'offset_tool', files 4, scripts 3 and permissions []; when enabled in the live Blender, execute_blender_code reports the enabled add-on entry ending in offset_tool, operator 'offset_selected' present, panel OFFSETTOOL_PT_main present and Scene property 'offset_tool' registered; running the operator on a temporary Empty returns ['FINISHED'] with delta [0.25, 0.0, 0.0]; profile-install side effects are noted and the live enable step is marked SKIP with reason if installing into the user profile is disallowed.",
+      "files": [],
+      "expectations": [
+        "check_addon returns ok true and pass true with stage 'complete', cycles 2, id 'offset_tool', files 4 and scripts 3; it is invoked through run_in_blender.py in a background process, not via execute_blender_code.",
+        "The manifest and source files use id offset_tool and prefix OFFSETTOOL consistently with package-relative imports and blender_version_min '5.3.0'.",
+        "When enabled in live Blender, the registration probe reports the panel and scene property registered and the offset_selected operator returns FINISHED with delta [0.25, 0.0, 0.0]; if profile installation is disallowed, the live step is recorded SKIP with reason."
+      ]
+    },
+    {
+      "id": 28,
+      "prompt": "Create two small input files C:/work/batch_in/SM_Block_A.blend and SM_Block_B.blend, each containing a 1 m UV-unwrapped cube with a Principled material named after the file. Then run batch_process.py headless: first 'report' over the folder, then convert both to GLB into C:/work/batch_out, then run a batch QA pass with --op script using qa_check.py and kwargs profile game with --require-pass saving copies to C:/work/batch_saved. Finally verify one converted GLB with check_export headless. Report each summary line (files, failed, rejected, pass), the output files, and exit codes.",
+      "expected_output": "All three jobs run through run_in_blender.py in separate background Blender processes, never inside execute_blender_code. Report summary: ok true, op 'report', files 2, failed []. Convert summary: ok true, op 'convert', files 2, failed [], both C:/work/batch_out/SM_Block_A.glb and SM_Block_B.glb exist non-empty. QA script summary: ok true, op 'script', files 2, failed [], pass true, rejected [] with exit code 0 under --require-pass, saved copies SM_Block_A.blend and SM_Block_B.blend under C:/work/batch_saved. check_export on SM_Block_A.glb returns ok true and pass true with dimensions matching the 1 m cube and required uv/materials satisfied.",
+      "files": [],
+      "expectations": [
+        "batch_process report returns ok true with files 2 and failed [], and convert returns ok true with files 2, failed [] and both GLB files existing non-empty.",
+        "The batch QA script run uses qa_check with profile game, exits 0 with summary ok true, pass true, rejected [] and writes two saved .blend copies.",
+        "batch_process is launched headless through run_in_blender.py (not execute_blender_code), and check_export on one converted GLB returns ok true and pass true."
+      ]
+    },
+    {
+      "id": 29,
+      "prompt": "Create a finished hero still of a simple product: a 12 cm dia x 9 cm glazed ceramic mug sitting on a dark seamless studio backdrop. Model it with clean beveled geometry and a valid UV unwrap, give it a glazed ceramic Principled material, light it with a scaled three-point studio rig (soft key, fill, rim) and a neutral or gradient world, frame it with a 100 mm camera for a 1280x720 hero shot, and render a final AgX PNG to C:/work/hero/mug_hero.png. Show me the rendered image and report object names, material, lights, camera, render settings and file path.",
+      "expected_output": "A clean GEO-* mug mesh with beveled edges, UV map and a MAT-* glazed ceramic Principled material (low roughness, coat weight) is lit by LGT-key, LGT-fill and LGT-rim area lights aimed at the mug plus a world background; CAM-hero is the active camera at about 100 mm framing the mug in a 1280x720 frame with no clipping; C:/work/hero/mug_hero.png exists non-empty at 1280x720 rendered with BLENDER_EEVEE or CYCLES, AgX view transform and a valid look; the rendered image was inspected and shows the mug recognizable, centered, unclipped, with visible highlight/material response and clean background.",
+      "files": [],
+      "expectations": [
+        "Scene contains the modeled GEO-* mug mesh with a UV layer and a Principled material assigned, plus AREA lights LGT-key, LGT-fill and LGT-rim.",
+        "CAM-hero is scene.camera with lens near 100 mm and scene resolution 1280x720; the lights are aimed at the mug.",
+        "C:/work/hero/mug_hero.png exists non-empty at 1280x720 rendered with engine BLENDER_EEVEE or CYCLES under AgX, and the image shows the mug visible, unclipped and lit with visible highlights."
+      ]
+    },
+    {
+      "id": 30,
+      "prompt": "Turn a beveled crate into a game-ready web delivery: start from a clean 0.6 x 0.5 x 0.9 m crate mesh SM_Crate (around 300-1500 triangles, UV unwrapped, one Principled material, applied transforms, resting on z=0), generate collapse LODs (ratios 0.5 0.25 0.125, rename on), confirm the web triangle budget with mesh_stats, export LOD0 and LOD1 as a single GLB with the web preset to the absolute path C:/work/export/Crate.glb, and verify the delivered GLB headless with check_export (dimensions, max-tris 3000, max-materials 2, require uv materials, name SM_Crate_LOD0). Report LOD triangle counts, budget result, export membership/warnings and verification output.",
+      "expected_output": "SM_Crate has clean UVs, one material and applied transforms; make_lods returns ok true with strictly decreasing triangle counts for SM_Crate_LOD0, SM_Crate_LOD1 and SM_Crate_LOD2; mesh_stats on LOD0 and LOD1 reports total_tris within the web preset limits and no budget.over items; export_asset preset 'web' returns ok true with files[0].ok true, GLB at C:/work/export/Crate.glb and files[0].objects exactly SM_Crate_LOD0 and SM_Crate_LOD1; check_export run headless returns ok true and pass true with imported tris <= 3000, dimensions within 1% of 0.6 x 0.5 x 0.9, uv/materials requirements met and SM_Crate_LOD0 present.",
+      "files": [],
+      "expectations": [
+        "LOD0, LOD1 and LOD2 exist with strictly decreasing triangle counts and the source mesh is renamed SM_Crate_LOD0.",
+        "mesh_stats reports no web budget breaches and the web GLB export exists non-empty at C:/work/export/Crate.glb containing only SM_Crate_LOD0 and SM_Crate_LOD1.",
+        "check_export returns ok true and pass true with imported triangle count <= 3000, dimensions matching 0.6 x 0.5 x 0.9 within tolerance and SM_Crate_LOD0 in the imported names."
+      ]
+    },
+    {
+      "id": 31,
+      "prompt": "Build a rigid source-locked model from a synthetic orthogonal turnaround at 512x512: front silhouette 160x120 px, side silhouette 80x120 px and top silhouette 160x80 px, all centered, white on black. Register all views on shared ortho_scale 2.0 cameras (CAM_front, CAM_side, CAM_top), confirm the views are mutually consistent with view_constraint_report.py, build the front contour mesh GEO_body with a centered depth equal to the side width so the X/Z boundary stays locked, render Workbench silhouettes for front, side and top and run the fit loop to write validation/multiview_fit_report.json plus overlays, then run fit_repair_queue.py on the fit report. Report view-constraint result, model dimensions, per-view fit flags, overlay paths and repair queue item count.",
+      "expected_output": "Synthetic sheets and registered ORTHO cameras share S=2.0 and R=512 (u=0.00390625 m/px); view_constraint_report.py reports all_pass true with no conflicts; GEO_body has an active UV layer, X/Z boundary from the front contour and centered depth so its world dimensions are about 0.625 x 0.3125 x 0.46875 m; front/side/top silhouette renders exist and multiview_fit_report.json (schema multiview_fit_report.v1) records pass_bbox_center_1p5pct true and pass_bbox_size_5pct true for all three views with reviewed overlay PNGs; fit_repair_queue.py run on the fit report produces 0 repair items and source_conflict false; all masks are read with Blender's bundled numpy image API rather than any external imaging dependency.",
+      "files": [],
+      "expectations": [
+        "view_constraint_report.py reports all_pass true with no conflicts for the 160x120, 80x120 and 160x80 px views.",
+        "GEO_body exists with dimensions within 1% of 0.625 x 0.3125 x 0.46875 m (X x Y x Z) and retains a UV layer.",
+        "validation/multiview_fit_report.json records all_bbox_centers_pass true and all_bbox_sizes_pass_5pct true for front, side and top, overlay PNGs exist for each view, and fit_repair_queue reports 0 items with source_conflict false."
+      ]
+    }
+  ]
+}
