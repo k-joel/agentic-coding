@@ -684,7 +684,7 @@ The reconstruction workflow itself is emitted as `bpy` code through `execute_ble
 
 | Bundled script | Invocation | Use |
 |---|---|---|
-| `../scripts/scene_audit.py` | `scene_audit.run(fix=["purge"])`; headless `python ../scripts/run_in_blender.py --tool scene_audit -- --help` | Audit units, transforms, naming (`REF-` planes, default names), collections, materials, image paths |
+| `../scripts/scene_audit.py` | `scene_audit.run(objects=["GEO-hero_body"])`; headless `python ../scripts/run_in_blender.py --tool scene_audit -- --help` | Read-only audit of units, transforms, naming (`REF-` planes, default names), collections, materials, image paths. `fix=["purge"]` recursively deletes unused data — use only for an approved cleanup on a copy (see [core-workflow-guide.md](core-workflow-guide.md)) |
 | `../scripts/export_asset.py` | `export_asset.run(preset="gltf", objects=["GEO-hero_body"], out="//export/hero.glb")` | Selection-scoped GLB export plus parsed GLB summary |
 | `../scripts/check_export.py` | `python ../scripts/run_in_blender.py --tool check_export -- --file export/hero.glb --require uv materials --names GEO-hero_body --max-tris 30000` | **Background-only** re-import check of the delivered file; raises if called in the live GUI |
 | `../scripts/qa_check.py` | `qa_check.run(objects=["GEO-hero_body"], profile="game")` | Mesh QA: z-fighting, floating parts, normals, topology, UVs, materials |

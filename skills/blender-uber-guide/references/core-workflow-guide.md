@@ -629,7 +629,7 @@ The 5.3.1 corrective release changed no API needed by these tools, but it fixed 
 | `bone.select`, `select_head/tail` | `pose_bone.select`, `edit_bone.select_head/tail`. |
 | `context.space_data.action` | Removed. |
 | `con = constraints.new(type); con.name = n` | `constraints.new(type, name=n)`. |
-| Rigify `pose.convert_rotation` | `bpy.ops.anim.rotation_mode_convert(mode=, bake=)` or `ob` / `pose_bone.convert_rotation_mode(rotation_mode, bake=False)`. |
+| Rigify `pose.convert_rotation` | Pose Mode operator on selected bones: `bpy.ops.anim.rotation_mode_convert(mode=, bake=)`; per-bone/object `convert_rotation_mode` methods do not exist in Blender 5.3.0. Details → [animation-guide.md](animation-guide.md). |
 | Weight Paint assuming auto-normalise off | `tool_settings.use_auto_normalize`, `use_multipaint`, `mesh.use_mirror_vertex_groups` default **on**; default brush weight action is "Add Weight". |
 | Grease Pencil `insert_blank_frame(duration=)` timing | Frame duration disabled; the `duration=` argument is ignored. |
 

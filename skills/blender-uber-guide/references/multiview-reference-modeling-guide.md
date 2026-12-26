@@ -461,7 +461,7 @@ Input JSON is a `views` mapping of view → record with a pixel body bbox:
 - `bbox` is `[x, y, w, h]` in pixels. Each record may also carry the bbox as `reference_bbox` or `body_bbox`; the helper additionally accepts top-level `front`/`side`/`top`/`back` dicts, `view_reports`/`reports` entries with `view` + `reference_bbox`/`ref_bbox`, and a `multiview_fit_report.v1` file directly (it reads `views.<view>.reference_bbox`).
 - Output schema `multiview_constraint_report.v1`: `tolerance`, `views_present`, `dimensions_by_axis` (axis → `[{view, value}]`), `ratios` (`side_depth_height` = side Y/Z, `top_depth_width` = top Y/X), `comparisons` (`axis`, `a`, `b`, `relative_delta`, `pass`), `conflicts`, `all_pass`, `suggested_policy`.
 - `suggested_policy` rules: no conflicts → `pass_all_views`; only `Y` conflicts → `front_side_canonical_or_correct_top_template`; any `Z` conflict → `corrected_templates_required`; otherwise (X-only) → `choose_canonical_view_pair`.
-- The helper exits 0 even when conflicts exist; gate on `all_pass` and `conflicts`, not the exit code. It only suggests a policy — record the chosen canonical policy yourself in the manifest or constraint report.
+- The helper exits 0 even when conflicts exist; gate on `all_pass` and `conflicts`, not the exit code, and confirm `views_present`/`comparisons` are non-empty before trusting them — an empty or misspelled `views` mapping produces `all_pass: true` with zero comparisons and nothing checked. It only suggests a policy — record the chosen canonical policy yourself in the manifest or constraint report.
 
 ## Multi-View Fit Loop
 
@@ -497,9 +497,10 @@ import bpy
 def render_silhouette(cam_name, out_path, res, only):
     """Flat white-on-black silhouette of `only` objects; restores scene render settings."""
     sc = bpy.context.scene
-    r, sh = sc.render, sc.display.shading
+    r, im, sh = sc.render, sc.render.image_settings, sc.display.shading
     snap = (r.engine, r.resolution_x, r.resolution_y, r.resolution_percentage, r.film_transparent,
-            r.filepath, r.image_settings.file_format, r.image_settings.color_mode,
+            r.filepath, r.use_compositing, r.use_sequencer, r.use_border,
+            im.media_type, im.file_format, im.color_mode,
             sc.view_settings.view_transform, sc.camera, sc.display.render_aa,
             sh.light, sh.color_type, tuple(sh.single_color), sh.background_type,
             tuple(sh.background_color), sh.show_object_outline, sh.show_shadows,
@@ -513,7 +514,9 @@ def render_silhouette(cam_name, out_path, res, only):
         r.resolution_x = r.resolution_y = res
         r.resolution_percentage = 100
         r.film_transparent = False
-        r.image_settings.file_format, r.image_settings.color_mode = "PNG", "RGB"
+        r.use_compositing = r.use_sequencer = r.use_border = False
+        im.media_type = "IMAGE"                  # always before file_format
+        im.file_format, im.color_mode = "PNG", "RGB"
         sc.view_settings.view_transform = "Standard"
         sc.display.render_aa = "OFF"
         sh.light, sh.color_type, sh.single_color = "FLAT", "SINGLE", (1.0, 1.0, 1.0)
@@ -524,7 +527,8 @@ def render_silhouette(cam_name, out_path, res, only):
         bpy.ops.render.render(write_still=True)
     finally:
         (r.engine, r.resolution_x, r.resolution_y, r.resolution_percentage, r.film_transparent,
-         r.filepath, r.image_settings.file_format, r.image_settings.color_mode,
+         r.filepath, r.use_compositing, r.use_sequencer, r.use_border,
+         im.media_type, im.file_format, im.color_mode,
          sc.view_settings.view_transform, sc.camera, sc.display.render_aa,
          sh.light, sh.color_type, sh.single_color, sh.background_type,
          sh.background_color, sh.show_object_outline, sh.show_shadows,
@@ -538,7 +542,7 @@ render_silhouette("CAM_front", r"D:\work\validation\front_silhouette.png", res=1
 ```
 
 - `only` is the set of object names that make up the asset for this view; everything else (ground, environment, helpers) is hidden for the render only and restored afterwards. Reference empties never render.
-- The function switches to Workbench flat single-color white on black with the `Standard` view transform and AA off, then restores engine, resolution, view transform, shading, camera, filepath, and visibility flags — your beauty setup survives the fit loop.
+- The function switches to Workbench flat single-color white on black with the `Standard` view transform and AA off; for the silhouette pass it forces `media_type = "IMAGE"` before `PNG` and turns off `use_compositing`, `use_sequencer`, and `use_border` so inherited grades, strips, or crops cannot corrupt the mask, then restores engine, resolution, format, view transform, shading, compositing/sequencer/border flags, camera, filepath, and visibility flags — your beauty setup survives the fit loop.
 - Write renders to exact validation paths inside `execute_blender_code`; MCP viewport-render helpers write to a scratch directory instead (see [setup-guide.md](setup-guide.md)). Camera settings (`S`, `R`, origin) come from [Orthographic Registration](#orthographic-registration); never retune them to hide a geometry error.
 
 ### Compare and Write the Fit Report
@@ -683,9 +687,9 @@ The upstream image-analysis helpers for this workflow are **not bundled** in thi
 
 This guide ends when the multi-view fit loop passes or the template conflict is documented; it does not declare export readiness on its own.
 
-- [ ] `registration_report.json` records the coordinate contract, shared `S`/`R`, and any front-wins conflict; `view_constraint_report.json` has `all_pass: true` or a recorded canonical policy / `view_specific_cheats` decision.
+- [ ] `registration_report.json` records the coordinate contract, shared `S`/`R`, and any front-wins conflict; `view_constraint_report.json` has `all_pass: true` after confirming `views_present`/`comparisons` are non-empty, or a recorded canonical policy / `view_specific_cheats` decision.
 - [ ] Every required view has a fit report record with explicit `pass_*` booleans and a reviewed overlay (`multiview_fit_report.json` plus `<view>_fit_overlay.png`); front bbox size within 3%, center within 1.5%, part count exact, UV regions valid.
-- [ ] Geometry is locked before UV/texture and look work; no open geometry item in the repair queue (`python ../scripts/analysis/fit_repair_queue.py --fit-report validation/multiview_fit_report.json --out ALIGNMENT_REPAIR_QUEUE.json`, contract in [reference-validation-guide.md](reference-validation-guide.md)).
+- [ ] Geometry is locked before UV/texture and look work; no open geometry item in the repair queue (`python ../scripts/analysis/fit_repair_queue.py --fit-report validation/multiview_fit_report.json --out ALIGNMENT_REPAIR_QUEUE.json`, contract in [reference-validation-guide.md](reference-validation-guide.md)), after confirming the fit report contains every required view with explicit `pass_*` booleans — views omitted from the report are never queued, so an empty queue alone does not prove coverage.
 - [ ] Continue with the validation gate ladder, landmark gates, look calibration, and the fail-before-export checklist in [reference-validation-guide.md](reference-validation-guide.md); export checks and packaging follow [asset-qa-guide.md](asset-qa-guide.md) and [export-optimization-guide.md](export-optimization-guide.md).
 
 ## Common Pitfalls
@@ -706,5 +710,5 @@ This guide ends when the multi-view fit loop passes or the template conflict is 
 - **`load_mask` thresholds read wrong values** — Blender applies color management to image pixels and stores rows bottom-up, so linearized luma shifts `wire_black`/`bright` thresholds and an unflipped array inverts the contour vertically → set `colorspace_settings.name = "Non-Color"` before reading pixels and flip rows (`[::-1]`) so row 0 is the top.
 - **Left-side sheet mixed with the right-side convention** — depth (Y) comes out mirrored because the side camera at `+X` has image right `+Y` → use camera `(-D, 0, 0)` with `rotation_euler = (90°, 0, -90°)` (image right `-Y`) or mirror the sheet, and keep one convention per task.
 - **Unvendored helper missing or `ModuleNotFoundError: cv2` / `scipy`** — `register_views.py`, `multiview_fit_report.py`, `mask_to_mesh_recipe.py`, and `source_locked_skin_recipe.py` are intentionally not bundled, and Blender's Python has no OpenCV or SciPy → use the inline bpy/numpy recipes, or install `opencv-python numpy scipy Pillow` in a separate host Python venv; never install them into Blender's Python.
-- **`view_constraint_report.py` invoked via `run_in_blender.py --tool` or inside Blender** — analysis helpers under `scripts/analysis/` are outside the runner catalog and are stdlib-only offline tools → run them directly with host `python ../scripts/analysis/view_constraint_report.py ...`; also read `all_pass`, because conflicts still exit 0.
+- **`view_constraint_report.py` invoked via `run_in_blender.py --tool` or inside Blender** — analysis helpers under `scripts/analysis/` are outside the runner catalog and are stdlib-only offline tools → run them directly with host `python ../scripts/analysis/view_constraint_report.py ...`; also read `all_pass` and confirm `views_present`/`comparisons` are non-empty, because conflicts still exit 0 and an empty `views` mapping passes vacuously.
 - **Holes in a contour mask silently filled** — `tessellate_polygon` fills the single outer loop, so negative regions vanish from the silhouette → keep holes as separate cut masks when they affect the silhouette, or implement them as decal/material masks; never assume single-loop tessellation preserved them.

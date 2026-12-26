@@ -230,6 +230,7 @@ Queue notes:
 
 - `blocked_by` names dependency IDs even when the dependency item is absent because its gate already passed (for example `R2-front-bbox` on a passing front view). Treat a referenced ID with no matching queue item as satisfied, not as a hidden blocker.
 - The helper reads fit-report tolerance flags named `..._1p5pct` / `..._5pct`; the validator defaults in [Metrics and Thresholds](#metrics-and-thresholds) are 12 px center and 3% size at 1024 px. Record the tolerances you actually use in the manifest so both reports agree.
+- Treat an empty `repair_queue` as clear only after confirming the fit report contains every required view with explicit `pass_bbox_center_1p5pct` / `pass_bbox_size_5pct` booleans — an empty `views` mapping yields zero items and `source_conflict: false` with nothing checked, and views omitted from the report are never queued.
 
 ### Repeated-failure rule
 
@@ -291,10 +292,12 @@ python ../scripts/analysis/landmark_fit_report.py `
 - Matched landmarks report `source`, `product`, `delta_px` (`product - source`), `distance_px`, `pass` (`distance_px <= tolerance_px`), and `proposed_action` (`move recipe/control point '<name>' by -dx,-dy px in <view> view`).
 - A source landmark absent from the product JSON is recorded as `status: "missing_product"` with no `pass` field, which forces `all_pass: false`. Fix missing names before reading deltas.
 - The script prints `{"landmarks": <n>, "all_pass": <bool>}`.
+- Empty-input guard: `all_pass` is `all(...)` over the report rows, so an empty or misnamed `landmarks` list prints `{"landmarks": 0, "all_pass": true}` with nothing checked. Require at least one structural/feature landmark and confirm the printed `landmarks` count is > 0 (equivalently, `len(report["landmarks"]) > 0` in `landmark_fit_report.json`) before trusting `all_pass`.
 
 ### Hard gates
 
 - No final export while any named structural landmark exceeds tolerance (`all_pass: false`).
+- Require at least one structural/feature landmark and confirm `landmarks > 0` (`len(report["landmarks"]) > 0`) before trusting `all_pass`; an empty landmark set passes vacuously.
 - Face features are validated separately from body silhouette.
 - Aura/context landmarks must not affect base GLB acceptance.
 - Landmark gates feed the same repair order as geometry (stage 2); multi-view fit-loop iteration itself belongs to [multiview-reference-modeling-guide.md](multiview-reference-modeling-guide.md).
@@ -390,10 +393,10 @@ Do not export until every item is checked:
 
 - [ ] `reference_manifest.json` lists every source with a confirmed role, hard expected part count, and the thresholds used in later reports.
 - [ ] Structural mesh count equals the manifest count exactly; decorative/context objects are excluded from the count (verify with `get_objects_summary` or a read-only `execute_blender_code` count of `bpy.data.objects` where `type == 'MESH'`).
-- [ ] Front mask IoU, bbox center/size, centroid drift, and landmark gates pass; face features checked separately from body silhouette.
+- [ ] Front mask IoU, bbox center/size, centroid drift, and landmark gates pass; face features checked separately from body silhouette; `landmark_fit_report.json` has at least one structural/feature landmark and `landmarks > 0` before its `all_pass` is trusted (an empty landmark list passes vacuously).
 - [ ] At least one mask overlay and one reference-behind-render overlay exist and were actually reviewed (numerical pass alone is not approval).
 - [ ] Look metrics exist before and after calibration; accent/glow hue and glow masks match; no geometry mismatch is hidden by bloom, fog, or exposure (see [materials-guide.md](materials-guide.md), [lighting-guide.md](lighting-guide.md), [rendering-guide.md](rendering-guide.md)).
-- [ ] `ALIGNMENT_REPAIR_QUEUE.json` has no open item and no unresolved `R0-source-conflict` (a canonical policy is recorded if a conflict was raised).
+- [ ] `ALIGNMENT_REPAIR_QUEUE.json` has no open item and no unresolved `R0-source-conflict` (a canonical policy is recorded if a conflict was raised) — only after confirming the fit report contains every required view with explicit `pass_*` booleans, because views omitted from the fit report are never queued and an empty queue alone does not prove coverage.
 - [ ] Validation renders were regenerated from the current scene state, not reused from an earlier iteration.
 - [ ] Export checks and packaging run per [asset-qa-guide.md](asset-qa-guide.md) and [export-optimization-guide.md](export-optimization-guide.md).
 
@@ -401,14 +404,15 @@ Do not export until every item is checked:
 
 - **Numerical metrics pass but the asset still looks wrong** — masks and SSIM only measure what they cover, so shading, seams, or internal proportions can be visibly off while scores are green → treat metrics as gates, not approval: review at least one visual overlay and a beauty render side-by-side before declaring success.
 - **Validation compares a stale render from the previous iteration** — the image on disk predates the latest geometry or material edit (or a scratch-directory render never landed in `validation/`) → re-render from the live scene with `bpy.ops.render.render(write_still=True)` to the exact validation path right before measuring, and overwrite old outputs so stale files cannot be misread.
-- **Bbox-only approval** — silhouette bbox and IoU pass while eyes, smile, leaf tips, or rim corners are visibly drifted → add named landmarks, gate face features separately from the body silhouette, and require the landmark report's `all_pass`.
+- **Bbox-only approval** — silhouette bbox and IoU pass while eyes, smile, leaf tips, or rim corners are visibly drifted → add named landmarks, gate face features separately from the body silhouette, and require the landmark report's `all_pass` (after confirming `landmarks > 0`).
 - **Wireframe reference compared against a shaded beauty render** — mismatched modalities give misleadingly low IoU → render a flat silhouette/matte pass or compare edges to edges; use separate `--reference-mode` / `--render-mode`, and treat a foreground-ratio warning (`min/max < 0.25`) as a modality error, not a close miss.
 - **Decorative aura, glow, shadow, or background ring counted as a structural part** — part-count gate breaks or decorative geometry leaks into the export contract → count only manifest-declared structural meshes; keep aura/context landmarks out of base GLB acceptance.
 - **Landmark report shows `missing_product` and only partial deltas** — a source landmark name/view is absent from the product JSON, so it has no `pass` field and forces `all_pass: false` → use identical names and views in both files; fix missing entries before applying repair actions.
+- **Landmark or constraint gate reports `all_pass: true` with nothing checked** — `landmark_fit_report.py` computes `all_pass` over an empty row list and `view_constraint_report.py` returns `all_pass: true` with zero comparisons, so an empty or misspelled `landmarks`/`views` key passes silently → require at least one structural/feature landmark and confirm `landmarks > 0`; confirm `views_present`/`comparisons` are non-empty before trusting `all_pass`/`conflicts`.
 - **Look or UV repair runs before geometry is locked** — later repairs get invalidated when geometry moves, or look tuning hides a shape error → follow mandatory repair order 0→6; only analyze later stages while earlier gates fail, and never start look calibration before geometry/UV gates pass.
 - **Templates have incompatible side/top ratios but fitting continues** — rigid 3D fit is impossible when one physical axis disagrees across views → run the source-conflict gate (`R0-source-conflict` when `|side w/h − top h/w| > 0.25`), record a canonical policy or switch to view-specific cheat renders, and never claim final rigid fit.
 - **Repair queue reports a blocker whose item does not exist** — `blocked_by` names fixed dependency IDs such as `R2-front-bbox` even when that gate already passed → treat missing referenced IDs as satisfied, not as a reason to stall; act only on open items.
-- **Fit report omits boolean flags and the queue flags every view** — missing `pass_bbox_center_1p5pct` / `pass_bbox_size_5pct` count as failures → write explicit booleans for every view and keep tolerance names consistent with the manifest thresholds.
+- **Fit report omits boolean flags and the queue flags every view** — missing `pass_bbox_center_1p5pct` / `pass_bbox_size_5pct` count as failures → write explicit booleans for every view and keep tolerance names consistent with the manifest thresholds; an empty `views` mapping (or one missing the required views) instead yields zero queue items, so confirm every required view is present before treating an empty queue as clear.
 - **Same failure repaired repeatedly with another rebuild** — rebuilding without diagnosing repeats the same defect → stop after two occurrences, capture evidence, fix the missing method/parameter/recipe, then regenerate the queue.
 - **Camera crop or ortho scale adjusted to pass bbox** — camera tricks compensate for geometry error and corrupt look calibration → fix geometry/recipe instead; camera crop is tuned only in look-calibration step 1 after geometry/UV gates pass.
 - **Too bright, desaturated, or wrong hue guessed by eye** — small color deltas are easy to miss without stats → compute object-mask HSV stats before and after (`mean_hsv_delta`, diagnosis flags: V mean > 1.25× = too bright, S mean < 0.85× = too desaturated, `|ΔH| > 6` = hue drift), and adjust base material before emission or color management.
