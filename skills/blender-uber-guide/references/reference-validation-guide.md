@@ -1,4 +1,4 @@
-# Reference Validation Reference Guide
+# Validation Reference Guide
 
 Scope: turn "looks close" into measurable gates for reference-locked work — source manifests, masks and overlays, geometry metrics (IoU, SSIM, bbox, centroid), landmark gates, dependency-aware repair queues, and look calibration — and refuse final export when a hard gate fails (Blender 5.3+, official Blender Lab MCP only). This guide measures, routes, and blocks; it does not model or rebuild the asset.
 
@@ -93,6 +93,7 @@ assert cam is not None, "no active scene camera"
 scene.render.resolution_x = 1024          # match reference width
 scene.render.resolution_y = 1024          # match reference height
 scene.render.resolution_percentage = 100
+scene.render.image_settings.media_type = 'IMAGE'   # precede file_format (Blender 5.x)
 scene.render.image_settings.file_format = 'PNG'
 scene.render.image_settings.color_mode = 'RGBA'
 scene.render.film_transparent = True
@@ -223,7 +224,7 @@ What the helper emits:
 - **`R0-source-conflict`** (`0-source-conflict`) when both `side` and `top` reference bboxes exist and `abs(side.w/side.h - top.h/top.w) > 0.25`. It records `side_depth_height_ratio`, `top_depth_width_ratio`, and `difference`, sets `source_conflict`, and puts `R0-source-conflict` in `blocked_by` of every `R2-*` item.
 - **`R2-<view>-bbox`** (`2-geometry-fit`) for every view whose `pass_bbox_center_1p5pct` or `pass_bbox_size_5pct` is false or missing. Missing flags are treated as failures — include explicit booleans in every view.
 - **`R4-<key>-supplemental-maps`** (`4-texture`) when `texture_usage.supplemental_maps_connected` is `false`; action is to classify emissive/bump/lightmap regions and connect only matching UV regions or bake explicit maps.
-- **`R5-<key>-look-<ref>`** (`5-lighting-look`) when `lighting_vs_originals.<ref>.object_iou_bright_mask < 0.75`; blocked by `R2-front-bbox` and `R4-<key>-supplemental-maps`, gate "reference look mask/color metrics pass".
+- **`R5-<key>-look-<ref>`** (`5-lighting-look`) when `lighting_vs_originals.<ref>.object_iou_bright_mask < 0.75` (a missing value defaults to `0`, so it also flags `R5-*` — include the metric in every look report); blocked by `R2-front-bbox` and `R4-<key>-supplemental-maps`, gate "reference look mask/color metrics pass".
 - **`ALIGNMENT_REPAIR_METHOD.md`** with the strategy statement, conflict ratios, and each item's stage/scope/failure/action/dependencies/gate.
 
 Queue notes:

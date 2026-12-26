@@ -260,7 +260,7 @@ Common cross-platform caps: mobile game assets ≤ 10k triangles, web hero glTF 
 
 Summary of the high-poly preparation needed before [texture-baking-guide.md](texture-baking-guide.md):
 
-- **Watertight where rays land.** No holes, no inverted parts on the high mesh — run `qa_check` and review with [asset-qa-guide.md](asset-qa-guide.md). Overlapping floaters are fine (they bake as surface detail); interpenetrating thin shells are not (AO and normal leaks).
+- **Watertight where rays land.** No holes, no inverted parts on the high mesh — run `qa_check --profile render` (the default `game` profile errors on missing UVs and unapplied scale) and review with [asset-qa-guide.md](asset-qa-guide.md). Overlapping floaters are fine (they bake as surface detail); interpenetrating thin shells are not (AO and normal leaks).
 - **Density.** At least roughly one high-poly face per texel of the target map over the region: a 2K map on a 1 m prop needs about 2–4 M faces at the detail. Decimate the high (Collapse 0.2–0.4) before baking to cut memory — normals survive it.
 - **Same silhouette.** The low must envelope the high within the cage distance (1–2% of the object size). Bevel or chamfer high-poly edges (0.5–2 mm on props) so normals have something to capture.
 - **Naming and separation.** `Crate_high` / `Crate_low`, one pair per exploded part. Explode overlapping parts (move apart) before baking, or use bake groups, so one part's AO and normals do not project onto another.

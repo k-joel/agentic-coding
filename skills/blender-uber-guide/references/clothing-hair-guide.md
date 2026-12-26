@@ -68,12 +68,13 @@ result = garment.run(
 return await tools.blender.execute_blender_code({ code });
 ```
 
-`<skill-dir>` is the absolute path of the installed `blender-uber-guide` skill directory (the folder that contains `scripts/`). Headless commands below use `../scripts/run_in_blender.py`, so run them from this guide's folder (`references/`); from the workspace root prefix `skills/blender-uber-guide/`. Each invocation prints one JSON object and exits:
+`<skill-dir>` is the absolute path of the installed `blender-uber-guide` skill directory (the folder that contains `scripts/`). Headless commands below use `../scripts/run_in_blender.py`, so run them from this guide's folder (`references/`). Each invocation prints one JSON object and exits; for example:
 
 ```powershell
 python ../scripts/run_in_blender.py --blend head.blend --tool groom -- --help
-python ../scripts/run_in_blender.py --blend skinned.blend --tool garment -- --body Body --group Torso --name Shirt --offset 0.008 --thickness 0.003 --morphs --hide-body --save dressed.blend
 ```
+
+The garment build command is in [Build the shell](#2-build-the-shell).
 
 ## Garment Fit Workflow
 
@@ -234,7 +235,7 @@ The helper creates `M_<name>` using Principled Hair BSDF with model `CHIANG` and
 
 ### 4. Read the result
 
-Returned schema: `ok`, `hair`, `surface`, `modifiers`, `surface_modifiers`, `material`, `curves`, `points`, `length_mean_m`, `root_gap_max_m`, `tip_z_mean`.
+Returned schema: `ok`, `hair`, `surface`, `modifiers`, `surface_modifiers`, `material`, `curves`, plus `points`, `length_mean_m`, `root_gap_max_m`, `tip_z_mean` when strands exist (`curves: 0` omits those four stats).
 
 - `curves` reflects the evaluated **viewport** amount (`viewport=0.15` evaluates roughly 15% of render strands). With `children=150000` per m² on a 0.1 m-radius head (area ≈ 0.126 m²) expect roughly 19k render children and roughly 2.8k at `viewport=0.15`.
 - `length_mean_m` is measured along evaluated curves after clump/curl/droop; `root_gap_max_m` is the worst sampled root distance to the emitter surface; `tip_z_mean` helps compare droop settings.
@@ -303,6 +304,7 @@ Returned schema: `ok`, `cards`, `card_count`, `tris`, `atlas` (`BC`, `RootTip`, 
 | Preset | Character tris | Materials | Texture edge |
 |---|---:|---:|---:|
 | mobile | 15,000 | 2 | 1024 |
+| roblox | 10,742 | 1 | 1024 |
 | web | 30,000 | 2 | 2048 |
 | vr | 40,000 | 3 | 2048 |
 | console | 80,000 | 4 | 4096 |
@@ -316,9 +318,9 @@ Read `total_tris`, `draw_calls_est`, `unique_materials`, `texture_vram_mb_uncomp
 
 ### Hair budgets
 
-- **Cards:** cost is `card_count × 2 × (points − 1)` tris plus one BC atlas. Starter targets for a hero head: 40–80 cards with a 1024² atlas for mobile/stylized targets; 120–250 cards with a 2048² atlas for desktop hero shots. Reuse fewer shared cards with layered placement before raising count.
+- **Cards:** cost is `card_count × 2 × (points − 1)` tris plus one BC atlas. Heuristic starting points for a hero head (not sourced presets): 40–80 cards with a 1024² atlas for mobile/stylized targets; 120–250 cards with a 2048² atlas for desktop hero shots. Reuse fewer shared cards with layered placement before raising count.
 - **Native curves:** cost is evaluated strands × control points plus render memory. Render count ≈ render child density per m² × masked scalp area; keep `viewport` low (0.1–0.2) while styling and raise it only to inspect a final-density patch.
-- **Garment:** the shell copies body faces for the region (`region_verts` reports the vertex count). If the body is dense, decimate or retopologize the garment after drape; preserve weights and shape keys.
+- **Garment:** the shell copies body faces for the region (`region_verts` reports the vertex count). If the body is dense, decimate or retopologize the garment after drape; preserve weights and shape keys (Decimate cannot be applied to a mesh with shape keys — decimate before transferring morphs, or retopologize and retransfer).
 
 ### Final validation checklist
 
@@ -328,7 +330,7 @@ Read `total_tris`, `draw_calls_est`, `unique_materials`, `texture_vram_mb_uncomp
 - [ ] `--hide-body` cuffs/collars have no gaps; export copy handles hidden faces.
 - [ ] Groom: `curves` > 0, small `root_gap_max_m`, intended `length_mean_m`, clean silhouette on light and dark backgrounds, no floating roots in a head turn.
 - [ ] Cards: atlas `BC`/`RootTip`/`ID` inspected, `tris` within budget, weights and Armature verified in motion, alpha test/two-sided/mips checked in the target renderer or export check.
-- [ ] `qa_check --require-pass` and `review_shots` clean for the final asset (see [asset-qa-guide.md](asset-qa-guide.md)).
+- [ ] `qa_check` via the runner with `--require-pass` and `review_shots` clean for the final asset (see [asset-qa-guide.md](asset-qa-guide.md)).
 
 ## Common Pitfalls
 

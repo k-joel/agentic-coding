@@ -188,7 +188,7 @@ Rules that prevent most artifacts:
 |---|---|---|
 | `midpoly` (default) | Boolean (per cutter, `DIFFERENCE`) → `BEVEL` (angle 30°, 3 segments, profile 0.5, hardened normals, clamp overlap, arc miter) → `WEIGHTED_NORMAL` (`FACE_AREA`, `weight=50`, `keep_sharp=True`) | Real-time props, broad planes, crisp edge highlights |
 | `render` | Same as `midpoly`, Bevel defaults to 4 segments | Close product renders with flat faces and crisp highlights |
-| `subd` | `BEVEL` (1-segment support edge) → `SUBSURF` (levels 2 viewport and render) → `Smooth by Angle` modifier | Curved products, close camera, clean reflection lines |
+| `subd` | Boolean (per cutter, `DIFFERENCE`) → `BEVEL` (1-segment support edge) → `SUBSURF` (levels 2 viewport and render) → `Smooth by Angle` modifier | Curved products, close camera, clean reflection lines |
 
 - **Bevel width:** omitting `width` uses 1% of the target's largest local dimension (a 1 m cube gets 0.01 m), which is excessive for thin parts. Pass an explicit `width` in metres/local units; measure the narrowest gap and visible edge radius, and match the light-catching radius across parts made by the same process.
 - **Cutter handling:** each cutter in `cutters` is excluded from targets and set to wire display with `hide_render=True` and `visible_shadow=False`. Cutters must be separate closed meshes.
@@ -248,7 +248,8 @@ result = {"object": target.name, "modifiers": [m.name for m in target.modifiers]
 For a selective bevel, set the Bevel modifier's `limit_method` to `'WEIGHT'` and mark only the edges that should round. Edge attributes in Object Mode:
 
 ```python
-me = ob.data
+import bpy
+me = bpy.data.objects["GEO-housing"].data; edge_index = 0  # target edge (0..len(me.edges)-1), e.g. bmesh e.index
 bw = me.attributes.get("bevel_weight_edge") or me.attributes.new("bevel_weight_edge", "FLOAT", "EDGE")
 bw.data[edge_index].value = 1.0
 sharp = me.attributes.get("sharp_edge") or me.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
@@ -511,7 +512,7 @@ screw.use_merge_vertices = True    # weld the seam of a full revolution
 result = {"object": shade.name, "axis": screw.axis, "steps": screw.steps}
 ```
 
-A 2D curve converted from the XY plane revolved around Z collapses into a flat disc — keep the profile 3D or rotate it upright first. The Edit Mode `bpy.ops.mesh.spin(steps=32, angle=6.283185, axis=(0, 0, 1))` operator gives a non-destructive alternative on selected profile geometry.
+A 2D curve converted from the XY plane revolved around Z collapses into a flat disc — keep the profile 3D or rotate it upright first. The Edit Mode `bpy.ops.mesh.spin(steps=32, angle=6.283185, axis=(0, 0, 1))` operator is a quick alternative on selected profile geometry, but it edits the mesh in place — only the Screw modifier stays non-destructive.
 
 ### Lofting
 
@@ -567,7 +568,7 @@ Check this table before sizing any subject; guessing produces broken proportions
 | Wine bottle | Height 28–32 cm; body ø7.5 cm × 22 cm; neck ø2.5 cm × 8 cm | Lathe or cylinder plus shoulder transition |
 | Beer bottle | Height 23–25 cm; body ø6 cm | Lathe or cylinder plus shoulder transition |
 | Coffee mug | Outer ø8 × 9 cm tall; wall 5 mm; inner ø7 × 8.5 cm deep; handle D-loop 8 × 2 × 1 cm attached 1 cm from top and bottom | Keep the bottom solid; Boolean Difference inner cylinder or Solidify a hollow shell; base bevel ~3 mm |
-| Aviator sunglasses | Lenses 58 × 50 mm teardrop; bridge gap 14 mm with double-bar bridge; frame wire 0.6–1.0 mm dia; nose pads 3 mm spheres scaled (1.0, 1.5, 2.5); temple arms 135 mm with last 5 cm drooping | 8–10-point Bezier lens outline, lower point pulled ~10% extra; frame wire with `bevel_depth=0.0006`; thin arms catch side light as streaks → softbox above/front or crop arms |
+| Aviator sunglasses | Lenses 58 × 50 mm teardrop; bridge gap 14 mm with double-bar bridge; frame wire 0.6–1.0 mm dia; nose pads 3 mm spheres scaled (1.0, 1.5, 2.5); temple arms 135 mm with last 5 cm drooping | 8–10-point Bezier lens outline, lower point pulled ~10% extra; frame wire with `bevel_depth` 0.0003–0.0005 (radius; 0.6–1.0 mm dia); thin arms catch side light as streaks → softbox above/front or crop arms |
 | Human-scale anchors | Adult height 1.70 m; eye level 1.60 m; shoulder width 45 cm; hip width 35 cm; head 22 × 18 cm; hand 18 × 8 cm | Anchor unlisted subjects against these |
 | Stylized broadcaster avatar (primitives only) | Head UV sphere ø20 cm scaled (1.0, 0.95, 1.15); neck cylinder ø10 × 10 cm; blazer body tapered cube (top vertices scaled 0.85); hair top half of UV sphere scaled 0.55 in Z; tie cube proud of body front; glasses from the eyewear row | Concept-stage silhouette only: no realistic facial features, visemes, believable hair, anatomy, or rigging; production characters need sculpting + retopology ([sculpting-retopology-guide.md](sculpting-retopology-guide.md)) |
 | Vehicle and architecture anchors | Compact car 4.2 × 1.7 × 1.5 m; bicycle 1.7 m long, wheels ø70 cm, saddle 90 cm; interior door 80 × 200 × 4 cm; window 120 × 150 cm; wall 12 cm interior / 25 cm exterior | Rough silhouettes and room-scale checks |
@@ -578,7 +579,7 @@ Call from MCP via `sys.path.insert(0, r"<skill-dir>/scripts"); import <name>; <n
 
 | Script | What it does | MCP call | Headless |
 |---|---|---|---|
-| `../scripts/apply_stack.py` | Builds or replaces the hard-surface stack: optional Booleans → Bevel → Weighted Normal (`midpoly`/`render`) or support Bevel → Subdivision → Smooth by Angle (`subd`), optional Triangulate, optional apply; reports `bevel_width`, `tris_base`, `tris_final`, `stack`, `applied` per object | `apply_stack.run(objects=[...], cutters=[...], preset="midpoly", width=0.003, segments=3, angle=30.0, solver="EXACT", operation="DIFFERENCE", triangulate=False, apply=False)` | `python ../scripts/run_in_blender.py --blend blockout.blend --tool apply_stack -- --objects GEO-housing --preset midpoly --width 0.003 --segments 3 --cutters CUT-vent --solver EXACT --save detailed.blend` |
+| `../scripts/apply_stack.py` | Builds or replaces the hard-surface stack: optional Booleans (all presets, including `subd`) → Bevel → Weighted Normal (`midpoly`/`render`) or support Bevel → Subdivision → Smooth by Angle (`subd`), optional Triangulate, optional apply; reports `bevel_width`, `tris_base`, `tris_final`, `stack`, `applied` per object | `apply_stack.run(objects=[...], cutters=[...], preset="midpoly", width=0.003, segments=3, angle=30.0, solver="EXACT", operation="DIFFERENCE", triangulate=False, apply=False)` | `python ../scripts/run_in_blender.py --blend blockout.blend --tool apply_stack -- --objects GEO-housing --preset midpoly --width 0.003 --segments 3 --cutters CUT-vent --solver EXACT --save detailed.blend` |
 
 **MCP call** (wrap in `String.raw` and pass as `code` to `tools.blender.execute_blender_code`; see [setup-guide.md](setup-guide.md)):
 

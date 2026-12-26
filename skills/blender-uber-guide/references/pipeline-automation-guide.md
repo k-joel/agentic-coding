@@ -80,7 +80,7 @@ On Windows use the full Blender executable path when `blender` is not on PATH, o
 
 | Operation | `--out` / `--save-to` omitted | Directory supplied | Notes |
 |---|---|---|---|
-| `report` | No files written | Ignored | Read-only inventory |
+| `report` | No files written | `--out` ignored; `--save-to` rejected (`--save-to only applies to --op script`) | Read-only inventory |
 | `convert` | Writes `<input_dir>/<stem>.<to>` | Writes `<out>/<stem>.<to>`; output dir is created on demand when the shard has a non-conflicting convert input | `--save-to` is rejected for convert; `--out` ignored by other ops |
 | `script` | Scene edits discarded unless the script writes files itself | `--save-to` writes `<save_to>/<stem>.blend` as a copy when the record is `ok`, including `pass: false` rejected checks | `--save-to` with a non-script op raises `--save-to only applies to --op script` |
 
@@ -188,7 +188,7 @@ python <skill-dir>/scripts/run_in_blender.py --tool batch_process --require-pass
 | `sec` | Always | Per-file wall time rounded to 0.01 s |
 | `objects`, `tris`, `materials`, `images`, `missing_images`, `actions` | `report` | Inventory fields described above |
 | `out` | `convert` success | Absolute converted file path |
-| `result` | `script` | Dict returned by the script |
+| `result` | `script` returned a dict | Dict returned by the script (absent when the file failed to load or the script raised) |
 | `saved` | `script` with `--save-to` and `ok` | Absolute saved `.blend` copy path |
 
 Summary keys: `ok` (`true` when `failed` is empty), `op`, `files` (count processed by this process/shard), `failed` (absolute paths with execution errors), `sec`, `results` (`"streamed"` for CLI, else records list). When any script result contains a `pass` key, the summary also carries `pass` (`ok` and every processed file returned a `pass` key and `rejected` is empty) and `rejected` (absolute paths whose `pass` was not `true`). There is no separate `checked` key in emitted JSON.
@@ -210,7 +210,7 @@ Verified QA script summary where the check ran but failed (`--save-to` still wro
 |---|---|
 | `0` | All emitted records and the summary had `ok: true`; with `--require-pass`, the final summary also had `pass: true` |
 | `1` | Execution failure: any record or the summary had `ok: false`, Blender failed, or no JSON was emitted. Also covers script argument errors (for example invalid `--shard` or missing `--script`), which emit `{"ok":false,"error":"ValueError: ..."}` |
-| `2` | Runner-level invalid request or Blender unavailable (unknown tool, bad `--tool`/`--shard` host flags, Blender not found; set `BLENDER_EXE`) |
+| `2` | Runner-level invalid request or Blender unavailable (unknown tool, unrecognized/malformed runner host flags such as `--shard` placed before `--`, Blender not found; set `BLENDER_EXE`) |
 | `3` | `--require-pass` was given, nothing failed with `ok: false`, but the final summary did not have `pass: true` — a check returned `pass: false` / non-empty `rejected`, or the summary has no `pass` key at all (for example `--require-pass` on `report`/`convert`) |
 
 Direct `blender -b -P batch_process.py` exits `0` on success, `1` when the script reports `ok: false` (including any failed file in the summary), and `2` on CLI argument errors. A missing summary or any nonzero process status means the job needs review.

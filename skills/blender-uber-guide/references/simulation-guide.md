@@ -57,13 +57,13 @@ result = sim_setup.run(
 return await tools.blender.execute_blender_code({ code });
 ```
 
-`<skill-dir>` is the absolute path of the installed `blender-uber-guide` skill directory (the folder that contains `scripts/`). Headless commands below use `../scripts/run_in_blender.py`, so run them from this guide's folder (`references/`); from the workspace root prefix `skills/blender-uber-guide/`. Query flags with `--tool sim_setup -- --help`:
+`<skill-dir>` is the absolute path of the installed `blender-uber-guide` skill directory (the folder that contains `scripts/`). Headless commands below use `../scripts/run_in_blender.py`, so run them from this guide's folder (`references/`). Query flags with `--tool sim_setup -- --help`:
 
 ```powershell
 python ../scripts/run_in_blender.py --blend props.blend --tool sim_setup -- --rigid --active Crate --passive Floor --density 500 --frames 1 60 --bake --to-keys --save drop.blend
-python ../scripts/run_in_blender.py --blend fabric.blend --tool sim_setup -- --cloth Flag --preset cotton --pin Pin --colliders Pole --frames 1 80 --bake --save cloth.blend
-python ../scripts/run_in_blender.py --blend fabric.blend --tool sim_setup -- --gn-cloth Sheet --colliders Table --set Bendiness=0.5 Stretchiness=0.1 --frames 1 40 --bake --save dynamics.blend
 ```
+
+Cloth and node-cloth command examples are in [Classic Cloth](#classic-cloth) and [Node-Based Cloth Dynamics](#node-based-cloth-dynamics).
 
 ### Result schema
 
@@ -446,7 +446,7 @@ wind.field.seed = 0
 ## Common Pitfalls
 
 - **`--bake` succeeds but reopening the file shows no cloth motion and no cache files exist** — `--bake` only steps frames sequentially in the current process (`disk_cache_written: false`) and `--save` stores scene setup, not a cache → for independent frame jobs write a real cache or bake geometry/keys, then reopen and verify.
-- **`sim_setup` raises "the simulation end must follow the start"** — `--frames START END` was given descending or equal-bad order → pass an ascending `[start, end]` pair.
+- **`sim_setup` raises "the simulation end must follow the start"** — `--frames START END` was given in descending order (`start > end`) → pass `[start, end]` with `start <= end`.
 - **`sim_setup` raises that an object cannot be both active and passive** — the same name appears in `--active` and `--passive` → keep active props and passive colliders disjoint.
 - **`--to-keys` errors or produces nothing** — it requires `--rigid`, `--active` and `--bake` together, and only converts active rigid bodies → pass all four (or `to_keys=True, bake=True, rigid=True, active=[...]`); use an export copy because the rigid body is removed from those objects.
 - **Baked rigid animation ignores parent motion or constraints** — keys store sampled world matrices while the rigid sim ignored parents → check parent motion/constraints and the reopened animation before delivery.

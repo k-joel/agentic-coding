@@ -24,7 +24,7 @@ Snippets run at top level inside `execute_blender_code`: assign the final dict t
 
 | Type | Behavior | Softness control | Default use |
 |---|---|---|---|
-| `AREA` | Light emitted from a rectangular or disk surface; soft shadows automatic | `size` (and `size_y` when `shape` is `RECTANGLE` or `ELLIPSE`) | ~80% of cases: softboxes, windows, broad key, fill, reflection panels |
+| `AREA` | Light emitted from a rectangular or disk surface; soft shadows automatic | `size` (and `size_y` when `shape` is `RECTANGLE`) | ~80% of cases: softboxes, windows, broad key, fill, reflection panels |
 | `SUN` | Parallel rays from "infinity"; direction comes from object rotation | `angle` (radians) | Sunlight, moonlight, distant directional fill over large ground |
 | `POINT` | Omnidirectional from a point | `shadow_soft_size` (radius) | Bulbs, candles, small practicals |
 | `SPOT` | Cone with falloff | `spot_size`, `spot_blend`, `shadow_soft_size` | Stage lights, headlights, focused beams, dramatic single source |
@@ -146,7 +146,28 @@ rim = add_area("LGT-rim",
 result = {"key": key.name, "fill": fill.name, "rim": rim.name, "distance": round(d, 2)}
 ```
 
-For a hard dramatic rim, swap `rim` for a spot: `data = bpy.data.lights.new("LGT-rim", "SPOT")`, `data.energy = base * 0.8`, `data.spot_size = math.radians(50)`, `data.color = (0.7, 0.85, 1.0)`.
+For a hard dramatic rim, append this to the snippet above in the same code block (`center`, `base`, `aim_at`, and `result` are already defined):
+
+```python
+import math
+import bpy
+
+old = bpy.data.objects["LGT-rim"]
+loc = old.location.copy()
+old_data = old.data
+bpy.data.objects.remove(old, do_unlink=True)
+bpy.data.lights.remove(old_data)
+
+data = bpy.data.lights.new("LGT-rim", "SPOT")
+data.energy = base * 0.8
+data.spot_size = math.radians(50)
+data.color = (0.7, 0.85, 1.0)
+spot = bpy.data.objects.new("LGT-rim", data)
+bpy.context.collection.objects.link(spot)
+spot.location = loc
+aim_at(spot, center)
+result["rim"] = spot.name
+```
 
 ## Subject-Aware Profiles
 
@@ -481,7 +502,7 @@ What the rig creates (`PREFIX = "LD_"`, all linked into collection `LD_Lookdev`)
 |---|---|
 | `LD_Cam` | Camera at `lens` mm, elevated by `elevation` degrees, fitted to the subject bounding sphere through `view_frame`; `clip_start = dist / 100`, `clip_end = dist * 20`; set as `scene.camera`. |
 | `LD_Key`, `LD_Fill`, `LD_Rim` | `rig="studio"` or `"both"`: `DISK` `AREA` lights at `60 × d²` W × key/fill/rim factors `1.0 / 0.35 / 0.8`, sizes = subject radius × `1.0 / 1.5 / 0.6`; `d = 0.8 × camera distance`. |
-| HDRI world | `rig="hdri"` or `"both"`: loads an existing `--hdri` file into an `Environment Texture` linked to `Background`, strength `hdri_strength`. `rig="hdri"` has no area lights. `--rig hdri`/`both` fails with `ok: false` if `--hdri` is missing or not a file. |
+| HDRI world | `rig="hdri"` or `"both"`: loads an existing `--hdri` file into an `Environment Texture` linked to `Background`, strength `hdri_strength`. `rig="hdri"` has no area lights. `--rig hdri`/`both` requires an existing `--hdri` file: headless CLI returns `ok: false`; MCP `turntable.run(...)` raises `ValueError`. |
 | `LD_Backdrop` | `backdrop=True`: beveled 18% grey cyclorama (`width = 6 × largest extent`, height `0.6 × width`, bevel width `0.25 × width`, 16 segments, `limit_method="ANGLE"`, smooth shaded). |
 | `LD_Pivot` | At the bounding-box center; camera, lights, and backdrop are parented to it with preserved transforms. Pivot Z spins 0 → 2π over frames `1 .. frames+1` with linear interpolation; the asset stays fixed. Frame `frames+1` equals frame 1, so rendering `1..frames` loops seamlessly. |
 | World background | Studio rig resets the world Background to neutral `(0.05, 0.05, 0.05)` at strength 0.5; HDRI rigs use the loaded environment at `hdri_strength`. |
@@ -539,11 +560,11 @@ result = {"exists": os.path.isfile(scene.render.filepath), "frame": scene.frame_
 - **Haze/volumetrics wash out the frame and render time explodes** — Volume Scatter overused → keep volumetric density/strength very low (~0.05–0.1 max) and use [weather-fx-guide.md](./weather-fx-guide.md) for fog recipes.
 - **`size_y` has no visible effect on an `AREA` light** — `shape` is not `"RECTANGLE"` → set `data.shape = "RECTANGLE"` before setting `size_y`.
 - **Rewiring the world changes every scene using it** — the world datablock is shared (`world.users > 1`) → assign a fresh `bpy.data.worlds.new(...)` to `scene.world` before clearing or rebuilding nodes.
-- **`world.use_nodes` warns or the world node tree is missing** — world node trees already exist in 5.3 and `use_nodes` is deprecated → use `world.node_tree` directly, clear nodes, then rebuild `Background` → `World Output`.
+- **`world.use_nodes` is deprecated or setting it does nothing** — since 5.0 setting `use_nodes` is a no-op and raises no warning, and world node trees already exist in 5.3 → use `world.node_tree` directly, clear nodes, then rebuild `Background` → `World Output`.
 - **Lights aimed by hand miss off-origin or differently scaled subjects** — fixed world rotations only work for a ~1 m subject at the origin → compute world-space bounds with evaluated vertices and aim via `to_track_quat("-Z", "Y")`.
 - **Area-light reflection is a tiny hard dot or the key shadow is too crisp** — small distant `AREA` light or a `SPOT`/`POINT` used for broad reflections → move a larger `AREA` emitter closer to the subject; size controls both highlight breadth and shadow softness.
 - **Copied tutorial wattages produce a black or blown-out render** — electrical bulb ratings are not emitted radiant power, and scene scale/exposure differ → model in real-world metres, start from the unit formulas and reference tables above, and calibrate against a grey card at exposure 0.
 - **Turntable render looks wrong on a rerun** — existing user lights still contribute; `turntable.py` only replaces its own tagged `LD_*` objects → inspect and disable/remove other scene lights first. To spin the asset under fixed lights, parent the asset to its own empty instead of using the `LD_Pivot` orbit.
-- **`turntable --rig hdri` or `--rig both` fails** — `--hdri` missing or not an existing file → pass a real `.hdr`/`.exr` path and read the returned `ok: false` error.
+- **`turntable --rig hdri` or `--rig both` fails** — `--hdri` missing or not an existing file → pass a real `.hdr`/`.exr` path; the headless CLI reports `ok: false`, while an MCP `turntable.run(...)` call raises `ValueError`.
 - **Turntable loop stutters at the seam** — the orbit completes at frame `frames + 1` (identical to frame 1) and the scene frame range is set to `1..frames` → render frames `1..frames` without including `frames+1`, and keep interpolation linear for constant-speed orbit.
 - **Large exterior ground clipped by the camera** — camera `clip_end` defaults to 1000 m → raise `cam.data.clip_end` (for example 6000 for a 3000 m ground plane); details and camera pitfalls live in [cameras-guide.md](./cameras-guide.md).

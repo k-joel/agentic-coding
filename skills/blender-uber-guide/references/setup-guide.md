@@ -30,7 +30,7 @@ search({ namespace: "blender", query: "execute_blender_code" });
 Repeat with `query: "summary"` and `query: "screenshot"` to confirm the read-only and screenshot tools exist.
 
 - **PASS:** the `blender` namespace is exposed and `tools.blender.execute_blender_code` resolves.
-- **FAIL:** namespace or tools missing → the MCP server is not registered or not connected in OpenCode. Go to [OpenCode Registration](#opencode-registration), confirm `mcp list` shows `blender connected`, and re-run this step after the config reloads.
+- **FAIL:** namespace or tools missing → the MCP server is not registered or not connected in OpenCode. Go to [OpenCode Registration](#opencode-registration), confirm the OpenCode CLI's `mcp list` shows `blender connected`, and re-run this step after the config reloads.
 
 Official tools referenced in this guide (use `search` to get exact arguments before calling; never guess a signature):
 
@@ -104,8 +104,8 @@ return await tools.blender.get_screenshot_of_area_as_image({
 
 | Symptom | Most likely cause | Go to |
 |---|---|---|
-| `blender` namespace missing in Code Mode | Server not registered, or the process failed to launch | [OpenCode Registration](#opencode-registration); check `mcp list` and `command`/`cwd` |
-| `mcp list` does not show `blender connected` | Wrong exe path or `cwd`, or `protocol` probe issue | [OpenCode Registration](#opencode-registration); [Verified example paths](#verified-example-paths-reference-machine-only) |
+| `blender` namespace missing in Code Mode | Server not registered, or the process failed to launch | [OpenCode Registration](#opencode-registration); check the OpenCode CLI's `mcp list` and `command`/`cwd` |
+| OpenCode CLI's `mcp list` does not show `blender connected` | Wrong exe path or `cwd`, or `protocol` probe issue | [OpenCode Registration](#opencode-registration); [Verified example paths](#verified-example-paths-reference-machine-only) |
 | Tools resolve but summary calls time out | Blender closed, or MCP Bridge Server not started | [Official Lab MCP Requirements](#official-lab-mcp-requirements); [Bridge port check](#bridge-port-check) |
 | Nothing listening on port 9876 | Add-on enabled but the bridge server was never started | [Bridge port check](#bridge-port-check) |
 | Port 9876 owned by a non-Blender process | Port conflict with another listener or duplicate Blender | [Bridge port check](#bridge-port-check) |
@@ -153,8 +153,8 @@ Every value in the verified-example column was observed on one Windows machine (
 | Python venv | `D:\Tools\blender_mcp\.venv` (Python 3.12) | `& "<clone>\.venv\Scripts\python.exe" --version` |
 | MCP entry point | `D:\Tools\blender_mcp\.venv\Scripts\blender-mcp.exe` | `(Get-Content "$HOME\.config\opencode\opencode.json" -Raw \| ConvertFrom-Json).mcp.servers.blender.command` |
 | Installed package | `blender-mcp 1.0.2` (editable install of `<clone>\mcp`); deps `mcp 1.30.0`, `pydantic 2.14.4`, `docutils 0.23.2`, `pyyaml 6.0.5` | `& "<clone>\.venv\Scripts\python.exe" -m pip list` |
-| OpenCode global config | `C:\Users\KJ\.config\opencode\opencode.json` (portable: `$HOME\.config\opencode\opencode.json`) | `Get-ChildItem "$HOME\.config\opencode"` |
-| OpenCode CLI | `C:\Users\KJ\AppData\Roaming\rune-opencode.stable\cli\2.6.6-x64-f91d737a6ff1\opencode-cli.exe` (v2.6.6; version/hash folder changes on updates) | `Get-Process opencode-cli \| Select-Object Path` |
+| OpenCode global config | `%USERPROFILE%\.config\opencode\opencode.json` (portable: `$HOME\.config\opencode\opencode.json`) | `Get-ChildItem "$HOME\.config\opencode"` |
+| OpenCode CLI | `%APPDATA%\rune-opencode.stable\cli\2.6.6-x64-f91d737a6ff1\opencode-cli.exe` (v2.6.6; version/hash folder changes on updates) | `Get-Process opencode-cli \| Select-Object Path` |
 | Bridge endpoint | TCP `127.0.0.1:9876` | port check below |
 | Bundled API docs | `<clone>\mcp\blmcp\data\api\` and `<clone>\mcp\blmcp\data\manual\` (RST; also reachable via `search_api_docs`) | `Get-ChildItem "<clone>\mcp\blmcp\data"` |
 
@@ -180,7 +180,7 @@ Get-Process blender -ErrorAction SilentlyContinue | Select-Object Id, Path
 
 ## OpenCode Registration
 
-OpenCode stores MCP servers in the global config `$HOME\.config\opencode\opencode.json` (verified example: `C:\Users\KJ\.config\opencode\opencode.json`). Merge the `blender` entry into your existing `opencode.json`; do not replace unrelated keys.
+OpenCode stores MCP servers in the global config `$HOME\.config\opencode\opencode.json` (verified example: `%USERPROFILE%\.config\opencode\opencode.json`). Merge the `blender` entry into your existing `opencode.json`; do not replace unrelated keys.
 
 ### Add via the CLI, then refine
 
@@ -190,11 +190,11 @@ Discover the CLI executable (it is not on PATH):
 $cli = (Get-Process opencode-cli | Select-Object -First 1).Path
 ```
 
-If `opencode-cli` is not running, find the newest binary instead (the version/hash folder changes on updates):
+If `opencode-cli` is not running, find the newest binary instead and assign it to `$cli` (the version/hash folder changes on updates):
 
 ```powershell
-Get-ChildItem "$env:APPDATA\rune-opencode.stable\cli" -Recurse -Filter opencode-cli.exe |
-  Sort-Object LastWriteTime -Descending | Select-Object -First 1 FullName
+$cli = (Get-ChildItem "$env:APPDATA\rune-opencode.stable\cli" -Recurse -Filter opencode-cli.exe |
+  Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 ```
 
 Register the server and list it (verified flow):
@@ -239,11 +239,11 @@ Keep `protocol: "legacy"` unless the bundled MCP SDK is upgraded; removing it re
 - **Live reload:** OpenCode reloads `opencode.json` live — no restart needed.
 - After saving, `& $cli mcp list` should report `✓ blender  connected`.
 - OpenCode injects the server's instructions and exposes the `blender` namespace in Code Mode. Re-run Preflight Step 1 (`search({ namespace: "blender", ... })`).
-- If `mcp list` shows the server as not connected, confirm the Blender GUI and MCP Bridge Server are running (bridge port check above), then re-run the preflight.
+- If `& $cli mcp list` shows the server as not connected, confirm the Blender GUI and MCP Bridge Server are running (bridge port check above), then re-run the preflight.
 
 ### Do not edit `service.json`
 
-Do not hand-edit `service.json` in the OpenCode config directory (verified example: `C:\Users\KJ\.config\opencode\service.json`). It holds internal service credentials and routing. Make all user configuration changes in `opencode.json`; they apply live.
+Do not hand-edit `service.json` in the OpenCode config directory (verified example: `%USERPROFILE%\.config\opencode\service.json`). It holds internal service credentials and routing. Make all user configuration changes in `opencode.json`; they apply live.
 
 ## Reproducible Setup
 
@@ -251,7 +251,11 @@ This is a reinstall runbook only. On the already-configured machine nothing here
 
 Official references: [Blender Lab MCP page](https://www.blender.org/lab/mcp-server/) and [official source/setup](https://projects.blender.org/lab/blender_mcp).
 
-1. **Clone the official MCP repo** to a local tools path (verified example: `D:\Tools\blender_mcp`).
+1. **Clone the official MCP repo** to a local tools path (verified example: `D:\Tools\blender_mcp`; use the clone URL from the official source link above for `<official-repo-url>`):
+
+   ```powershell
+   git clone <official-repo-url> D:\Tools\blender_mcp
+   ```
 
 2. **Create a Python 3.12 venv and install the server** (PowerShell; no activation needed — call the venv executables directly):
 
@@ -316,7 +320,7 @@ Official references: [Blender Lab MCP page](https://www.blender.org/lab/mcp-serv
 - **`blender` is not recognized as a command** — Blender is not on PATH → use the full executable path (verified example `C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`) or discover it with `Get-Process blender | Select-Object Path`.
 - **Upstream setup commands fail with `source` or `export` not recognized** — upstream docs use bash syntax and the Windows shell is PowerShell → call `.venv\Scripts\python.exe` and `.venv\Scripts\blender-mcp.exe` directly without activation, and use `$env:VAR = "value"` for environment variables.
 - **Installed add-on differs from the local clone** — the clone's add-on manifest is v1.0.0 while the installed official add-on is v1.0.3 → keep the installed add-on unless you specifically need to change add-on code; rebuild/install only then.
-- **Add-on is enabled but no tools appear in OpenCode** — enabling the add-on does not start the bridge socket and does not register tools in the agent host → start the MCP Bridge Server in the add-on preferences, register the separate `blender-mcp.exe` stdio server in `opencode.json`, and verify with the port check and `mcp list`. Start the bridge server itself, not just the add-on.
+- **Add-on is enabled but no tools appear in OpenCode** — enabling the add-on does not start the bridge socket and does not register tools in the agent host → start the MCP Bridge Server in the add-on preferences, register the separate `blender-mcp.exe` stdio server in `opencode.json`, and verify with the port check and the OpenCode CLI's `mcp list`. Start the bridge server itself, not just the add-on.
 - **All `blender` tool calls break after closing Blender** — the bridge runs inside the Blender GUI process → reopen Blender, start the MCP Bridge Server, and re-run the preflight; there is no headless bridge path for MCP calls.
 - **Live connection drops while Blender stays open** — reloading the add-on restarts the bridge and disrupts the active connection → avoid reloading the add-on mid-session; if the connection drops, restart the bridge and re-run the preflight.
 - **Bridge will not start or calls time out with a port error** — port `9876` is already in use by another listener (for example a second Blender instance) → inspect `Get-NetTCPConnection -LocalPort 9876` and its owning process, close the duplicate listener, or set the same unused `BLENDER_MCP_PORT` (and `BLENDER_MCP_HOST`) on both the add-on and the MCP server process.

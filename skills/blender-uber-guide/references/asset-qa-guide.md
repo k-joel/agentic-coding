@@ -46,7 +46,7 @@ python ../scripts/run_in_blender.py --blend asset.blend --tool review_shots -- -
 ## Scope One Asset Per Check
 
 - Check one coherent asset at a time, including the parts whose contacts matter (a book and its cover can be checked together). Exclude unused high-poly sources, cages, cutters, and alternate LODs. A row of unrelated props produces meaningless separation, z-fighting, and contact reports.
-- Pass exact mesh object names that exist in the **active view layer** (`--objects`). If omitted, the tool resolves selected meshes, else all mesh objects in the active view layer. Armatures, empties, non-mesh objects, and objects in excluded collections or other scenes raise an error instead of being silently ignored.
+- Pass exact mesh object names that exist in the **active view layer** (`--objects`). If omitted, the tool resolves selected meshes, else all visible mesh objects in the active view layer (hidden objects must be named explicitly). Armatures, empties, non-mesh objects, and objects in excluded collections or other scenes raise an error instead of being silently ignored.
 - When asked only to audit, return findings without editing the asset. When repair is requested, apply fixes, save, and rerun the check on the **saved** result. For an exported or delivered file, also run `check_export.py` from [export-optimization-guide.md](export-optimization-guide.md).
 - `qa_check` switches the active mode to Object mode and takes no `--save` flag. It does not modify geometry or materials.
 
@@ -56,7 +56,7 @@ python ../scripts/run_in_blender.py --blend asset.blend --tool review_shots -- -
 
 | CLI flag / kwarg | Default | Meaning |
 |---|---|---|
-| `--objects A B` | selected meshes, else all meshes in the active view layer | Exact mesh names in the active view layer, checked together as one asset |
+| `--objects A B` | selected meshes, else visible meshes in the active view layer | Exact mesh names in the active view layer, checked together as one asset |
 | `--profile` | `game` | `game`, `render`, `print`, or `roblox` (see [Profiles](#profiles)) |
 | `--eps` | `0.001` | Near-coplanar distance in scene units for z-fighting / contact detection |
 | `--tol` | `0.002` | Contact and attachment tolerance in scene units for floating-part detection |
@@ -101,7 +101,7 @@ How to interpret the profiles:
 
 - **`game`** — Engine asset review: evaluated topology and geometric contact, source UVs, deform weights, applied scale, and materials. Open boundaries are allowed (intentional sheets), non-manifold edges and n-gons are warnings, and duplicate verts are warnings.
 - **`render`** — Visual-problem review: z-fighting, floating parts, and missing materials remain errors; normals, winding, degenerate geometry, scale, UVs, and weights are warnings; non-manifold edges and n-gons are not flagged. Tolerates topology an engine or printer cannot use.
-- **`print`** — Printable solid: closed, consistently wound single shells with no boundary, non-manifold, wire, or degenerate geometry; n-gons allowed; UVs, weights, and materials are not checked, and unapplied scale is only a warning. Still check wall thickness, clearances, and slicer output separately.
+- **`print`** — Printable solid: closed, consistently wound single shells with no boundary, non-manifold, wire, or degenerate geometry; n-gons allowed; UV/weight/material severity checks are skipped (UV metrics and the overlap >5% and material warnings may still appear), and unapplied scale is only a warning. Still check wall thickness, clearances, and slicer output separately.
 - **`roblox`** — Roblox MeshPart rules: per-mesh triangle limit **20,000** (error), closed watertight topology, no n-gons, exactly one UV set with UVs inside 0–1, no zero-area UV faces, applied scale, materials/textures, and ≤ 4 influences. Avatar, accessory, and layered-clothing cage rules must be checked separately in Studio.
 
 Rules that apply in **every** profile: a mesh with no faces is an error; negative scale (any axis product < 0) is always an error because it flips normals on export; the 20,000-triangle limit applies only to `roblox`. Always warnings: hidden back-to-back (opposite-facing) faces, fully enclosed detached parts (eyes/internals), estimated UV overlap above 5%, lowest point not on the ground plane (`|ground_z| > max(tol, 0.001)`), unused material slots, an image node with no image whose Color/Alpha outputs are linked, a Non-Color image driving Base Color, and the skipped-checks notice when `--max-tris` is exceeded.
@@ -155,7 +155,7 @@ result = review_shots.run(objects=["Body", "Handle"], mode="material", res=512,
 
 | Option | Default | Notes |
 |---|---|---|
-| `--objects A B` | selected geometry, else all matching geometry in the active view layer | Exact names in the active view layer; accepts MESH, CURVE, FONT, SURFACE, CURVES, VOLUME |
+| `--objects A B` | selected geometry, else matching visible geometry in the active view layer | Exact names in the active view layer; accepts MESH, CURVE, FONT, SURFACE, CURVES, VOLUME |
 | `--out PATH` | `<blend dir or tempdir>/review_sheet.png` | Must end in `.png`; missing parent directories are created; per-view files are `<stem>_<view>.png` and listed in `views`. `//` resolves against the saved `.blend`; pass an absolute path for an unsaved scene |
 | `--views ...` | `front right top three_quarter` | Named views: `front`, `back`, `right`, `left`, `top`, `bottom`, `three_quarter` |
 | `--mode` | `solid` | `solid`, `random`, `wire`, or `material` |

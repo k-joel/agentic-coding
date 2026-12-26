@@ -99,6 +99,8 @@ result = {"engine": scene.render.engine, "view": scene.view_settings.view_transf
           "look": scene.view_settings.look}
 ```
 
+The dedicated engine snippets below assign only verified 5.3 literals (`BLENDER_EEVEE`, `CYCLES`), which are known-good and need no probe.
+
 ### EEVEE 5.3 properties
 
 | Property | Factory value | Values / purpose |
@@ -327,8 +329,10 @@ scene.render.ffmpeg.format = "MPEG4"
 scene.render.ffmpeg.codec = "H264"
 scene.render.ffmpeg.constant_rate_factor = "HIGH"
 scene.render.filepath = r"D:\renders\turntable.mp4"
-scene.frame_start, scene.frame_end = 1, 120   # contiguous, increasing, non-negative
-result = {"format": [images.media_type, images.file_format], "movie": scene.render.filepath}
+scene.frame_start, scene.frame_end = 1, 120
+movie = scene.render.frame_path()      # read back the path Blender writes for movies
+bpy.ops.render.render(animation=True)
+result = {"format": [images.media_type, images.file_format], "movie": movie}
 ```
 
 Always decode a delivered movie (frame count, dimensions, playback timing) and verify the file at delivery scale — the presence of an old file at the path is not evidence. A movie pattern such as `cut_####` expands to the frame range (`cut_1-120.mp4`) in `render_batch`.
@@ -382,6 +386,7 @@ Result keys:
 | `device` | Cycles only: backend chosen by the probe (`OPTIX`/`CUDA`/`HIP`/`METAL`/`ONEAPI`/`CPU`) |
 | `res` | Output dimensions after percentage (for `region`, the cropped first file) |
 | `full_res` | `region` only: full-frame resolution before cropping |
+| `region` | `--region` only: requested normalized crop `[left, bottom, right, top]` |
 | `view` | View transform in effect |
 | `files` | Absolute paths of written files, in render order |
 | `sec_per_image` | Average wall seconds per image |
@@ -428,7 +433,7 @@ A Cycles GPU request falls back to CPU when the probe finds no supported backend
 | Tools | `get_screenshot_of_window_as_image({})`, `get_screenshot_of_area_as_image({ area_ui_type: "VIEW_3D" })`, `get_screenshot_of_window_as_json({})` | `execute_blender_code` with `bpy.ops.render.render(write_still=True)`; `render_viewport_to_path` / `render_thumbnail_to_path` (scratch directory); `render_batch.py` |
 | Environment | Interactive Blender GUI only; `bpy.app.background` is rejected | GUI or headless (`blender -b`) |
 | Shows | Viewport state, UI/overlays/gizmos, Solid/Material Preview shading, Quad View quadrants | Scene camera through the chosen engine, color management, and compositor |
-| Limits | Auto-downscaled to fit the 1 MiB MCP message limit (~768 KB raw PNG); the awaited JS return may be `null` even though the image is attached | Takes render time; the first EEVEE render is slow; long jobs can exceed the 300 s MCP timeout |
+| Limits | Screenshot downscaling and return-value limits: see Tool Contract in [core-workflow-guide.md](./core-workflow-guide.md#tool-contract) | Takes render time; the first EEVEE render is slow; long jobs can exceed the 300 s MCP timeout |
 | Use for | UI/panel state, model shape, quick layout checks | Materials, lighting, color management, compositing, delivery acceptance, headless validation |
 
 - **Screenshots require the interactive GUI.** In background/headless mode only renders are available; never treat an unavailable GUI capture as a successful visual check. Screenshot/Quad View mechanics and message-limit behavior live in [core-workflow-guide.md](./core-workflow-guide.md#tool-contract).
@@ -455,7 +460,7 @@ A Cycles GPU request falls back to CPU when the probe finds no supported backend
 - **Engine assignment fails with `BLENDER_EEVEE_NEXT` or the engine enum looks incomplete** — Blender 5.3's EEVEE identifier is `'BLENDER_EEVEE'` (the only identifier the dynamic enum introspects); `'BLENDER_EEVEE_NEXT'` raises `TypeError` → use `'BLENDER_EEVEE'`, `'CYCLES'`, or `'BLENDER_WORKBENCH'` and set them directly in `try/except`.
 - **EEVEE settings from older recipes fail or silently do nothing** — `scene.eevee` in 5.3 exposes `taa_render_samples`, `taa_samples`, `use_raytracing`, `ray_tracing_method`, `use_shadows`, `shadow_ray_count`, `shadow_step_count`, `use_fast_gi`, `fast_gi_method`, `shadow_resolution_scale`; names such as `use_gtao`, `use_bloom`, `use_ssr`, `use_ssr_refraction` do not exist on `scene.eevee` in 5.3 → use the 5.3 property table in [Blender 5.3 Settings](#blender-53-settings) and get glow from compositor Glare ([compositing-guide.md](./compositing-guide.md)).
 - **First EEVEE render takes ~13 s and looks like a hang** — the first render compiles shaders (~13 s observed); later renders are fast (~0.2–3 s at 720–1400 px) → it is not a hang; don't kill or resubmit it, and allow for the one-time compile before judging render speed.
-- **Screenshots fail, are rejected, or return empty** — screenshot tools require an interactive Blender GUI (`bpy.app.background` is rejected), and images are auto-downscaled for the 1 MiB message limit so the awaited JS value may be `null` → in background/headless mode validate with a render, and judge screenshots by the attached image; screenshot details live in [core-workflow-guide.md](./core-workflow-guide.md#tool-contract).
+- **Screenshots fail, are rejected, or return empty** — screenshot tools require an interactive Blender GUI (`bpy.app.background` is rejected), and message-limit downscaling plus `null` return values are covered under Tool Contract in [core-workflow-guide.md](./core-workflow-guide.md#tool-contract) → in background/headless mode validate with a render, and judge screenshots by the attached image.
 - **Render fails with `Cannot render, no camera`** — `scene.camera` is `None` → assign the intended camera (or guard with the first `CAMERA` object and raise a clear error when none exists) before calling `bpy.ops.render.render`.
 - **Output file missing, empty, or unchanged after rendering** — `write_still=True` omitted for a still, `scene.render.filepath` not set to the exact path with extension, or an old file at that path fooled the check → set the full path, call `bpy.ops.render.render(write_still=True)`, assert `{'FINISHED'}`, and verify existence/size/fresh mtime; `render_batch` raises when the written file did not change.
 - **`file_format = 'FFMPEG'` raises `TypeError`** — `media_type` is still `'IMAGE'`, whose format enum excludes FFMPEG → set `scene.render.image_settings.media_type = 'VIDEO'` first, then `file_format = 'FFMPEG'`, then `ffmpeg.format`/`codec`/`constant_rate_factor`; set `'IMAGE'` before `PNG`/`EXR` for stills.

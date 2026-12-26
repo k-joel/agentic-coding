@@ -84,7 +84,7 @@ Registration prevents the common failure where the front view looks plausible bu
 - Normalize every view onto the same square canvas `R × R` pixels (1024 × 1024 recommended) with one shared world width `S = ortho_scale`; then `u = S / R` is the world units per pixel for every view.
 - Align body bbox centers to the canvas center along shared axes before modeling: front/back X center and Z center; side Y center and Z center; top X center and Y center. Each registered view's origin pixel `(R/2, R/2)` then maps to the shared world origin.
 - Pixel-to-world mapping for pixel coordinates `(px, py)` with `py` measured down from the top: `right = (px - R/2) * u`, `up = (R/2 - py) * u`. Per view that is front `(X, Z)`, side `(Y, Z)`, top `(X, Y)`, and back `(-X, Z)` (back image right is `-X`).
-- Subject extents: width `Wx = w_front_px * u`, height `Wz = h_front_px * u`, depth `Wy = w_side_px * u`. With bbox centers at the origin the subject spans `[-Wx/2, +Wx/2] × [-Wy/2, +Wy/2] × [-Wz/2, +Wz/2]`, so its bottom is at `Z = -Wz/2`. If the project needs ground at `Z = 0`, translate model and cameras together by `+Wz/2`; never move only one.
+- Subject extents: width `Wx = w_front_px * u`, height `Wz = h_front_px * u`, depth `Wy = w_side_px * u`. With bbox centers at the origin the subject spans `[-Wx/2, +Wx/2] × [-Wy/2, +Wy/2] × [-Wz/2, +Wz/2]`, so its bottom is at `Z = -Wz/2`. If the project needs ground at `Z = 0`, translate the model, cameras, and `REF_<view>` image empties together by `+Wz/2`; never move only one.
 - Persist `S`, `R`, and `u` on the scene (for example `scene["ref_ortho_scale"] = S`, `scene["ref_resolution"] = R`) and reuse them for every registered render.
 
 Registration steps:
@@ -257,7 +257,7 @@ def load_mask(path, mode="auto"):
     return morph(morph(bright, "erode"), "dilate")
 ```
 
-- Mode behavior matches the upstream image helpers where it overlaps: `alpha` uses `A > 8/255`; `wire_black` keeps dark, unsaturated construction lines (`V < 155/255` and `S < 100/255` on the 0–255 HSV scale), closes 3×3, keeps the largest 8-connected component with area ≥ 50 px, and drops bottom labels (top `y > 0.88h` with component height `< 0.08h`); `bright` keeps gray > 24/255 after a 3×3 open; `dark_on_bright` thresholds dark foreground at 0.5. `auto` is `alpha` for images with transparency, otherwise `bright`. The upstream helpers fall back to Otsu for unlisted modes; here pick `bright` or `dark_on_bright` explicitly.
+- Mode behavior is equivalent to the upstream image helpers on neutral masks, with small implementation differences: `alpha` uses `A > 8/255`; `wire_black` keeps dark, unsaturated construction lines (`V < 155/255` and `S < 100/255` on the 0–255 HSV scale), closes 3×3, keeps the largest 8-connected component with area ≥ 50 px, and drops bottom labels (top `y > 0.88h` with component height `< 0.08h`); `bright` keeps the RGB channel mean > 24/255 after a 3×3 open (not Rec.601 luma), and `auto`'s no-alpha fallback uses that same branch (internally labelled `bright_on_dark`); `dark_on_bright` thresholds the channel mean at a fixed 0.5 (not inverse Otsu). `auto` is `alpha` for images with transparency, otherwise the bright-on-dark branch. The upstream helpers fall back to Otsu for unlisted modes; here pick `bright` or `dark_on_bright` explicitly.
 - Always set `colorspace_settings.name = "Non-Color"` before reading pixels; default color management distorts threshold comparisons.
 - For an annotated wireframe template, confirm the selected component is the object line network, not a caption or guide frame. If guide colors survive, mask them out before loading or run the upstream helper with external OpenCV.
 
@@ -480,7 +480,7 @@ Mandatory when the user says the model still does not fit the templates/original
 |---|---|
 | View coverage | Every required view has a fit report record and a reviewed overlay image |
 | Bbox center drift | ≤ 1.5% of image width (`abs(dx) ≤ 0.015·w` and `abs(dy) ≤ 0.015·h`) → `pass_bbox_center_1p5pct` |
-| Bbox size drift | ≤ 3% front on both axes; ≤ 5% side/top/back first-pass depth. The upstream helper's automated flag `pass_bbox_size_5pct` applies 5% to every view, so gate the front view at 3% separately |
+| Bbox size drift | ≤ 3% front on both axes; ≤ 5% side/top/back first-pass depth. The upstream helper's automated flag `pass_bbox_size_5pct` applies 5% to every view, so the inline `compare_view`/`run_fit_loop` also emit `pass_bbox_size_front_3pct` for the front view and fold it into `all_views_pass_first_pass` |
 | Structural part count | Exact match to the manifest-declared count (decorative/context objects excluded) |
 | Texture UV regions | Still valid after geometry changes; re-check before UV or look work |
 
@@ -608,8 +608,12 @@ def compare_view(view, ref_path, ren_path, out_overlay, ref_mode="wire_black", r
             "pass_bbox_center_1p5pct": abs(dx) <= 0.015 * w and abs(dy) <= 0.015 * h,
             "pass_bbox_size_5pct": abs(sx - 1.0) <= 0.05 and abs(sy - 1.0) <= 0.05,
         })
+        if view == "front":                      # front hard gate is 3% on both axes
+            rep["pass_bbox_size_front_3pct"] = abs(sx - 1.0) <= 0.03 and abs(sy - 1.0) <= 0.03
     else:
         rep["pass_bbox_center_1p5pct"] = rep["pass_bbox_size_5pct"] = False
+        if view == "front":
+            rep["pass_bbox_size_front_3pct"] = False
     if cr and cn:
         rep["centroid_drift_px"] = [cn[0] - cr[0], cn[1] - cr[1]]
     save_overlay(ref, ren, out_overlay)
@@ -621,19 +625,23 @@ def run_fit_loop(report_path, overlay_dir, pairs, ref_modes=None, ren_mode="brig
     os.makedirs(overlay_dir, exist_ok=True)
     os.makedirs(os.path.dirname(os.path.abspath(report_path)), exist_ok=True)
     report = {"schema": "multiview_fit_report.v1", "views": {}, "summary": {}}
-    centers, sizes = [], []
+    centers, sizes, front_sizes = [], [], []
     for view, (tpl, ren) in pairs.items():
         rep = compare_view(view, tpl, ren, os.path.join(overlay_dir, f"{view}_fit_overlay.png"),
                            ref_mode=(ref_modes or {}).get(view, "wire_black"), ren_mode=ren_mode)
         report["views"][view] = rep
         centers.append(rep["pass_bbox_center_1p5pct"])
         sizes.append(rep["pass_bbox_size_5pct"])
+        if view == "front":
+            front_sizes.append(rep.get("pass_bbox_size_front_3pct", False))
     report["summary"] = {
         "all_bbox_centers_pass": bool(centers) and all(centers),
         "all_bbox_sizes_pass_5pct": bool(sizes) and all(sizes),
+        "front_bbox_size_pass_3pct": bool(front_sizes) and all(front_sizes),
     }
     report["summary"]["all_views_pass_first_pass"] = (
-        report["summary"]["all_bbox_centers_pass"] and report["summary"]["all_bbox_sizes_pass_5pct"])
+        report["summary"]["all_bbox_centers_pass"] and report["summary"]["all_bbox_sizes_pass_5pct"]
+        and report["summary"]["front_bbox_size_pass_3pct"])
     with open(report_path, "w", encoding="utf-8") as fh:
         json.dump(report, fh, indent=2)
     return report["summary"]
@@ -646,7 +654,7 @@ summary = run_fit_loop(
     ref_modes={"front": "alpha", "side": "alpha"}, ren_mode="bright")
 ```
 
-- Output schema `multiview_fit_report.v1`: `views.<view>` records hold `reference`, `render`, `reference_mode`, `render_mode`, `image_size`, `reference_bbox`, `render_bbox`, `reference_centroid`, `render_centroid`, `iou`, foreground ratios, `bbox_center_drift_px`, `bbox_size_ratio`, `bbox_size_error_ratio`, `centroid_drift_px`, `pass_bbox_center_1p5pct`, `pass_bbox_size_5pct`; `summary` holds `all_bbox_centers_pass`, `all_bbox_sizes_pass_5pct`, `all_views_pass_first_pass`.
+- Output schema `multiview_fit_report.v1`: `views.<view>` records hold `reference`, `render`, `reference_mode`, `render_mode`, `image_size`, `reference_bbox`, `render_bbox`, `reference_centroid`, `render_centroid`, `iou`, foreground ratios, `bbox_center_drift_px`, `bbox_size_ratio`, `bbox_size_error_ratio`, `centroid_drift_px`, `pass_bbox_center_1p5pct`, `pass_bbox_size_5pct`, plus `pass_bbox_size_front_3pct` on the front view; `summary` holds `all_bbox_centers_pass`, `all_bbox_sizes_pass_5pct`, `front_bbox_size_pass_3pct`, `all_views_pass_first_pass`.
 - Overlays are written to `<overlay_dir>/<view>_fit_overlay.png` with green = intersection and red = XOR mismatch on black (the upstream helper paints reference cyan and render yellow first, then green overlap and red XOR last, leaving the same two visible colors).
 - Both masks must be the same pixel size; render at the registered `R × R` resolution instead of relying on nearest-neighbour rescaling. `compare_view` reuses `load_mask` from [Mask Loading Without OpenCV](#mask-loading-without-opencv) (same snippet or project module).
 - This report is the input for `view_constraint_report.py --input` (it reads `views.<view>.reference_bbox`) and for `fit_repair_queue.py --fit-report` in [reference-validation-guide.md](reference-validation-guide.md). Write explicit `pass_*` booleans for every view — the repair queue treats missing flags as failures.
@@ -687,9 +695,9 @@ The upstream image-analysis helpers for this workflow are **not bundled** in thi
 
 This guide ends when the multi-view fit loop passes or the template conflict is documented; it does not declare export readiness on its own.
 
-- [ ] `registration_report.json` records the coordinate contract, shared `S`/`R`, and any front-wins conflict; `view_constraint_report.json` has `all_pass: true` after confirming `views_present`/`comparisons` are non-empty, or a recorded canonical policy / `view_specific_cheats` decision.
-- [ ] Every required view has a fit report record with explicit `pass_*` booleans and a reviewed overlay (`multiview_fit_report.json` plus `<view>_fit_overlay.png`); front bbox size within 3%, center within 1.5%, part count exact, UV regions valid.
-- [ ] Geometry is locked before UV/texture and look work; no open geometry item in the repair queue (`python ../scripts/analysis/fit_repair_queue.py --fit-report validation/multiview_fit_report.json --out ALIGNMENT_REPAIR_QUEUE.json`, contract in [reference-validation-guide.md](reference-validation-guide.md)), after confirming the fit report contains every required view with explicit `pass_*` booleans — views omitted from the report are never queued, so an empty queue alone does not prove coverage.
+- [ ] `registration_report.json` records the coordinate contract, per-view `image_size` (= `R`), and any front-wins conflict (`S` and `u` are persisted on scene custom properties, not in the upstream report schema); `view_constraint_report.json` has `all_pass: true` after confirming `views_present`/`comparisons` are non-empty, or a recorded canonical policy / `view_specific_cheats` decision.
+- [ ] Every required view has a fit report record with explicit `pass_*` booleans and a reviewed overlay (`multiview_fit_report.json` plus `<view>_fit_overlay.png`); front bbox size within 3% (`pass_bbox_size_front_3pct` and `summary.front_bbox_size_pass_3pct`), center within 1.5%, part count exact, UV regions valid.
+- [ ] Geometry is locked before UV/texture and look work; no open geometry item in the repair queue (`python ../scripts/analysis/fit_repair_queue.py --fit-report validation/multiview_fit_report.json --out ALIGNMENT_REPAIR_QUEUE.json`, contract in [reference-validation-guide.md](reference-validation-guide.md)), after confirming the fit report contains every required view with explicit `pass_*` booleans — views omitted from the report are never queued, so an empty queue alone does not prove coverage; the queue's `R2-*` check reads only `pass_bbox_center_1p5pct` and `pass_bbox_size_5pct`, so fix a front 3–5% miss even when no item is queued.
 - [ ] Continue with the validation gate ladder, landmark gates, look calibration, and the fail-before-export checklist in [reference-validation-guide.md](reference-validation-guide.md); export checks and packaging follow [asset-qa-guide.md](asset-qa-guide.md) and [export-optimization-guide.md](export-optimization-guide.md).
 
 ## Common Pitfalls

@@ -121,7 +121,7 @@ Texel density is pixels per world metre. For a square texture: `density = resolu
 
 - **Measure only** (no `--set`): per object reports `px_per_m` (area-weighted mean), `island_min`, `island_max`, `islands`, and `spread` (`island_max / island_min`). A good mean can conceal a collapsed island — inspect `island_min` and `spread`, not only `px_per_m`.
 - **Set** (`--set PX_PER_M`): scales every island to the target density about its UV centre, then packs **all named objects together** into one shared 0–1 tile (`pack_islands(scale=False, rotate=True, shape_method="AABB")`) because per-object packing would stack their islands. It re-measures into `after: {"px_per_m", "fits_0_1", "hint"?}`. Unwrap before setting (otherwise it raises); a mesh with no UV map returns `{"error": "no UV map"}`.
-- `pass` is true only when every object has a UV map, no island collapsed (`island_min > 0`), and every result fits 0–1. If `after.fits_0_1` is false, reduce density, raise `--res`, or split into more texture sets/UDIMs.
+- `pass` is true when every object has a UV map and no island collapsed (`island_min > 0`); in measure-only mode that is the whole check (no `after` field). With `--set`, `pass` also requires every `after.fits_0_1` to be true — if false, reduce density, raise `--res`, or split into more texture sets/UDIMs.
 - Options: `--res` (default 2048), `--set` (target px/m; omit to only measure), `--margin-px` (default 8, used when repacking after `--set`), `--save` (CLI only).
 
 | Asset type | Texel density | Texture sizing |
@@ -137,11 +137,13 @@ Choose the density from camera distance and platform memory. For intuition: 512 
 Measure, then set:
 
 ```python
+import sys
+sys.path.insert(0, r"<skill-dir>/scripts")
 import texel_density
 measured = texel_density.run(objects=["SM_Crate_low"], res=2048)
 # {"ok": true, "pass": true, "objects": {"SM_Crate_low": {"px_per_m": <mean>, "island_min": <min>, "island_max": <max>, "islands": <n>, "spread": <max/min>}}}
 scaled = texel_density.run(objects=["SM_Crate_low"], res=2048, set=512, margin_px=12)
-# {"ok": true, "pass": <fits_0_1 and islands > 0>, "objects": {"SM_Crate_low": {..., "after": {"px_per_m": <actual>, "fits_0_1": <bool>, "hint"?: ...}}}}
+# {"ok": true, "pass": <fits_0_1 and island_min > 0>, "objects": {"SM_Crate_low": {..., "after": {"px_per_m": <actual>, "fits_0_1": <bool>, "hint"?: ...}}}}
 ```
 
 Checker verification — swap the active material slot for a checker and look for equal square size across the surface:
@@ -149,16 +151,21 @@ Checker verification — swap the active material slot for a checker and look fo
 ```python
 import bpy
 obj = bpy.data.objects["GEO_character"]
+if obj.data.users > 1:
+    obj.data = obj.data.copy()
 mat = bpy.data.materials.new("MAT_checker")  # 5.3: already has a Principled BSDF node tree
 bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
 checker = mat.node_tree.nodes.new("ShaderNodeTexChecker")
 checker.inputs["Scale"].default_value = 50  # tune by eye
 mat.node_tree.links.new(checker.outputs["Color"], bsdf.inputs["Base Color"])
-obj.data.materials.clear()
-obj.data.materials.append(mat)
+i = obj.active_material_index
+if i < len(obj.data.materials):
+    obj.data.materials[i] = mat
+else:
+    obj.data.materials.append(mat)
 ```
 
-Look up nodes by `type`, not by localized node names. Remove the checker material from the delivery copy afterwards.
+Look up nodes by `type`, not by localized node names. The snippet copies shared mesh data and replaces only the active material slot; remove the checker material from the delivery copy afterwards.
 
 ## Projection and Atlas Mapping
 
@@ -285,7 +292,7 @@ Output schema `surface_texture_coverage_audit.v1`: `objects` (each with `name`, 
 - [ ] Basecolor is `sRGB`; roughness, metallic, bump, normal, AO, curvature, and lightmap are `Non-Color`.
 - [ ] Alpha decals have alpha-connected materials, an alpha-aware render method, and no black backing plane.
 - [ ] Front overlay render confirms alignment with the source template.
-- [ ] `qa_check` reports zero-area faces and approximate overlap clean (headless `--require-pass` for a gate). Its raster is per object and can miss tiny or cross-object overlaps — review the full atlas in the UV Editor.
+- [ ] `qa_check` reports no missing UVs or zero-area UV faces (`--require-pass` gates those under the default `game` profile); overlap > 5% is an advisory warning only and never fails `pass`. Its raster is per object and can miss tiny or cross-object overlaps — review the full atlas in the UV Editor.
 - [ ] Unique UVs for a unique bake: isolate mirrored/stacked copies, split UVs at intentional hard tangent breaks, and keep the same triangulation and tangent basis at export ([texture-baking-guide.md](texture-baking-guide.md), [export-optimization-guide.md](export-optimization-guide.md)).
 - [ ] Base GLB embeds/exports expected images and excludes reference planes and overlays.
 - [ ] Closed-surface assets pass the coverage audit for front, back, and sidewall.
@@ -294,7 +301,7 @@ Output schema `surface_texture_coverage_audit.v1`: `objects` (each with `name`, 
 
 - **Stretched textures on parts of the mesh** — thin or badly placed seams → add seams in hidden areas, then unwrap (`uv_pack --method seams` or `min_stretch`); `uv_pack` already runs Average Islands Scale before packing.
 - **`uv_pack --method seams` or `min_stretch` unwraps a closed shell as one blob** — no seam edges marked (and on smooth organic shells `--seams-from-sharp 60` marks zero edges) → mark seams manually on hidden areas, or use `--method smart` for a quick layout; read `warnings`.
-- **Visible seams as bright or dark lines** — insufficient bake dilation → increase `--margin-px` (bakes use `margin_px / res`), check normal consistency across the seam.
+- **Visible seams as bright or dark lines** — insufficient bake dilation → raise `bake_maps --margin-px` (passed directly to `bake.margin` in pixels with `EXTEND`; see [texture-baking-guide.md](texture-baking-guide.md)), check normal consistency across the seam.
 - **Wasted UV space / small islands floating** — packing without margins or shape control → pack with an appropriate `--margin-px` and compare `AABB`/`CONVEX`/`CONCAVE`; note `CONCAVE` is slow headless.
 - **Texel density wildly uneven** — never equalised after unwrap → `uv_pack` runs Average Islands Scale; verify with `texel_density.run` and check `island_min`, `island_max`, and `spread` (a good mean hides a collapsed island).
 - **`texel_density --set` returns `pass: false` with `fits_0_1: false`** — requested density needs more than one 0–1 tile → lower `--set`, raise `--res`, or split into texture sets/UDIMs.

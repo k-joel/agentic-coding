@@ -142,10 +142,9 @@ What the script handles so you do not have to:
 - Saves and restores engine, Cycles samples/denoise, bake settings, the low's active UV index, selection, visibility flags, and Cycles device preferences.
 - Switches the engine to `CYCLES`, sets `use_selected_to_active` when `--high` is given, `cage_extrusion`, `max_ray_distance`, tangent normal space, `target="IMAGE_TEXTURES"`, and `use_clear=True`.
 - Selects the high meshes plus the low mesh as active. Before each map it adds an Image Texture node labelled `BAKE_TARGET` to every low material slot (creating a material where a slot is empty or missing), marks it active, and removes the node afterwards. Other temporary shader overrides are removed after each map.
-- Uses a distinct output directory per variant: files are saved separately and same-named files in the same `--out` directory are overwritten.
 - `maps` with **no** `--high` default to flattening the low's own materials; with `--high` they default to geometry passes.
 - Errors: missing/empty low, missing UV layer, non-mesh or identical high/low, out-of-range `res`/`samples`/`margin-px`, or unselectable targets raise with the cause; from MCP `execute_blender_code` this returns `status: "error"` with the traceback.
-- It does not unwrap or pack UVs, decimate the high mesh, wire maps into delivery materials, tile UDIM sets (one square image per map), or save the `.blend`.
+- It does not unwrap or pack UVs, decimate the high mesh, wire maps into delivery materials, tile UDIM sets (one square image per map), separate output directories per variant (all files go into `--out` and same-named files overwrite), or save the `.blend`.
 
 ### AO and thickness isolation
 
@@ -245,7 +244,7 @@ result = {"baked": baked}
 
 ## Hand Off to Materials
 
-`bake_maps.py` writes maps only; after each map it removes its temporary `BAKE_TARGET` nodes and overrides, so the scene's materials are left as they were. Wire the baked maps on the delivery copy in [materials-guide.md](materials-guide.md) (full node recipes live there):
+`bake_maps.py` writes maps only; after each map it removes its temporary `BAKE_TARGET` nodes and overrides, restoring existing materials. Placeholder `M_<low>` materials created for missing or empty low slots are kept. Wire the baked maps on the delivery copy in [materials-guide.md](materials-guide.md) (full node recipes live there):
 
 - `basecolor` (`sRGB`) → Principled `Base Color`.
 - `normal` (`Non-Color`) → Normal Map node (tangent space) → Principled `Normal`.
@@ -283,7 +282,7 @@ Bake acceptance checklist:
 - **Output files overwrite an earlier variant** — same `--out` directory and same `--name` reuse `T_<name>_<suffix>` filenames → use a distinct output directory per variant and record `name`.
 - **Result paths look absolute or relative inconsistently** — `maps` paths are `.blend`-relative only when the file has been saved → save the `.blend` (CLI `--save`) before comparing paths, and never assume the bake saved the scene.
 - **Calling an EEVEE bake fails or produces nothing** — baking requires Cycles and the scene was in `BLENDER_EEVEE` → let `bake_maps.py` switch engines, or set the engine to `CYCLES` directly before calling `bpy.ops.object.bake`.
-- **`--device GPU` ran slower than expected** — no qualifying GPU backend was found or the machine has one → read `device` in the result (`CPU` means fallback); pass `--device CPU` explicitly to force CPU.
+- **`--device GPU` ran slower than expected** — no qualifying GPU backend/device was found (falling back to CPU), or the GPU path is slower than CPU for this scene → read `device` in the result (`CPU` means fallback); pass `--device CPU` explicitly to force CPU.
 - **`--uv-layer UVMap_Lightmap` bakes onto the wrong/overlapping layout** — the named layer was not the lightmap pack or UVs overlap → create it with `uv_pack --lightmap` (non-overlapping, padded) and re-check with a checker.
 - **`multires_bake_export.bake_export_cage` raises "one used material" / "active node must be an Image Texture" / "Non-Color" / existing path** — the helper requires one used material, an active Image Texture with a non-color bake image, a single-user material and image, an unlinked Principled Normal input, and new absolute `.png`/`.fbx` paths → fix the setup and retry with new output paths; left-over files are failure evidence and must not be reused.
 - **Multires asset exports millions of faces or comes out missing sculpt detail** — exporting the live subdivided modifier depends on exporter settings → use `bake_export_cage` (bakes at level 0 and exports the level-0 cage with the normal map), never re-export the high target against the cage's normal map.

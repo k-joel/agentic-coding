@@ -105,7 +105,7 @@ Use `gn_builder.py` for anything beyond a trivial tree: it creates interface soc
 |---|---|---|
 | `spec` | `--spec FILE.json` | Spec as a Python `dict` from MCP, or a JSON file path string. A string passed to `g.run(spec=...)` is opened as a file path. |
 | `apply_to` | `--apply OBJECT` | Target object name. Adds a `NODES` modifier, or reuses the existing modifier when rebuilding the same generated tree. Geometry trees only. |
-| `set` | `--set Key=Value ...` | List of `"Key=Value"` strings from MCP; one or more assignments after `--set` on the CLI (`nargs="*"`). Requires `apply_to`. |
+| `set` | `--set Key=Value ...` | List of `"Key=Value"` strings from MCP; zero or more assignments after `--set` on the CLI (`nargs="*"`). Non-empty input requires `apply_to`; an empty `--set` is a no-op. |
 | `describe_types` | `--describe TYPE ...` | One or more node type identifiers; returns sockets and properties instead of building. |
 | — | `--save FILE.blend` | CLI only: save after a run whose result is not `ok: false`; adds `"saved"` with the absolute path. |
 
@@ -125,7 +125,7 @@ Call `g.run(describe_types=[...])` / `--describe` against the installed build in
    "GeometryNodeDistributePointsOnFaces": {
      "inputs": [["Mesh", "GEOMETRY"], ["Selection", "BOOLEAN", true], ["Density", "VALUE", 10.0], ["Seed", "INT", 0]],
      "outputs": [["Points", "GEOMETRY"], ["Normal", "VECTOR", [0.0, 0.0, 0.0]], ["Rotation", "ROTATION", [0.0, 0.0, 0.0]]],
-     "props": {"distribute_method": ["RANDOM", "POISSON"]}}}}
+     "props": {"distribute_method": ["RANDOM", "POISSON"], "use_legacy_normal": "BOOLEAN"}}}}
 ```
 
 - `inputs` and `outputs` are `[name, type]` or `[name, type, default]`; names are the display names of the installed build.
@@ -180,7 +180,7 @@ Keep specs as dicts in MCP; passing a string makes `run()` open it as a JSON fil
 Commands use `../scripts/` relative to this guide's directory (`references/`); from the workspace root use `skills/blender-uber-guide/scripts/run_in_blender.py` instead.
 
 ```powershell
-# Option schema as JSON (no Blender launch)
+# Option schema as JSON (prints the schema without building a scene)
 python ../scripts/run_in_blender.py --tool gn_builder -- --help
 
 # Describe sockets and properties from the installed Blender build
@@ -203,7 +203,7 @@ A geometry spec is a JSON object. `name` is required; everything else is optiona
 | `name` | string | Node group name, unique for a new graph. |
 | `tree` | `"geometry"` | Default `"geometry"`. Only geometry trees can be attached with `apply_to` / `--apply`. |
 | `inputs`, `outputs` | list of `[Name, TYPE, default?, constraints?]` | Interface sockets. `TYPE` is one of `GEOMETRY`, `FLOAT`, `INT`, `BOOLEAN`/`BOOL`, `VECTOR`, `COLOR`/`RGBA`, `STRING`, `OBJECT`, `COLLECTION`, `MATERIAL`, `IMAGE`, `ROTATION`, `MATRIX`, `MENU`, `BUNDLE`, `CLOSURE`. `default` is applied when the socket has a default value. `constraints` is an optional dict: `min` → `min_value`, `max` → `max_value`; other keys are set verbatim on the socket (for example `description`, `subtype`). |
-| `nodes` | dict `key → type` or `[type, props?, input_defaults?, item_collections?]` | `key` becomes `node.name` and `node.label`; keep keys dot-free. `props` sets writable node properties (`data_type` is special-cased; enum identifiers come from `--describe`). `input_defaults` sets socket defaults by name/identifier after nodes exist. `item_collections` maps a collection property to a list of constructor arg lists, for example `{"repeat_items": [["GEOMETRY", "Geometry"], ["FLOAT", "Value"]]}`. |
+| `nodes` | dict `key → type` or `[type, props?, input_defaults?, item_collections?]` | `key` becomes `node.name` and `node.label`; keep keys dot-free. `props` sets writable node properties (`data_type` is special-cased; enum identifiers come from `--describe`). `input_defaults` sets socket defaults by name/identifier after nodes exist. `item_collections` maps a collection property to a list of constructor arg lists, for example `{"repeat_items": [["GEOMETRY", "Geometry"], ["FLOAT", "Value"]]}`; each declared collection is cleared before items are added, replacing defaults, so include `["GEOMETRY", "Geometry"]` to keep a Repeat/Simulation output's geometry passthrough. |
 | `pairs` | list of `[in_key, out_key]` | Pairs zone input/output nodes via `pair_with_output`. Applied after node creation and before defaults and links, so zone sockets exist by link time. |
 | `links` | list of `[from_ref, to_ref]` | Refs are `node.Socket`, `node.<index>`, or `in`/`out` for group input/output. Resolution checks the enabled socket `identifier` first, then the enabled display `name`; an unresolved ref raises `KeyError` listing the enabled socket names. Single-input targets reject a second link (`... has more than one incoming link`); multi-input sockets such as `Join Geometry` accept several. |
 
@@ -213,9 +213,9 @@ A geometry spec is a JSON object. `name` is required; everything else is optiona
 
 ### Setting modifier inputs (`set` / `--set`)
 
-- Keys are non-geometry **interface input names** (`.name`), and values are required alongside `apply_to` / `--apply`; otherwise `--set needs --apply OBJECT` is raised.
+- Keys are non-geometry **interface input names** (`.name`). Non-empty `set` / `--set` values require `apply_to` / `--apply`; otherwise `--set needs --apply OBJECT` is raised (an empty `--set` list is a no-op and bypasses the guard).
 - Value parsing: `int`, then `float`; comma-separated numbers become a tuple of floats (`Offset=1,2,3`); `true`/`false` become booleans; other text stays a string (`Label=hello world`, quote it on the CLI). `OBJECT`, `COLLECTION`, `MATERIAL`, `IMAGE` values resolve by datablock name.
-- Prefix a value with `@` on a non-string socket to switch that input to attribute mode: `Density=@paint_mask` sets `.type = "ATTRIBUTE"` and `.attribute_name = "paint_mask"`. String sockets keep the literal text including `@`.
+- Prefix a value with `@` on a field-capable numeric, vector, or boolean socket to switch that input to attribute mode: `Density=@paint_mask` sets `.type = "ATTRIBUTE"` and `.attribute_name = "paint_mask"`. String sockets keep the literal text including `@`; typed `OBJECT`, `COLLECTION`, `MATERIAL`, and `IMAGE` inputs need a datablock name instead (for example `Instance=Tree`).
 - Duplicate keys in one list collapse to the last value. An unknown key raises `ValueError: unknown modifier input 'Nope'. Available: ['Steps']`. Geometry sockets are filtered out and cannot be set with `set`.
 
 ```python
@@ -298,7 +298,7 @@ python ../scripts/run_in_blender.py --blend scene.blend --tool gn_builder -- --s
 ```
 
 - `pairs: [["rin","rout"]]` pairs the zone input/output; `Count=3` on one quad returns 81 verts / 64 faces.
-- The repeat output starts with one `Geometry` item. Add evolving values with the fourth node field on the output, for example `["GeometryNodeRepeatOutput", {}, {}, {"repeat_items": [["GEOMETRY", "Geometry"], ["FLOAT", "Value"]]}]`; the matching `Geometry` and `Value` sockets then exist on both `rin` and `rout`, and you can accumulate with a `ShaderNodeMath` (for example `rin.Value → math.0`, `math.Value → rout.Value`). Declare simulation state the same way with `state_items`.
+- The repeat output starts with one `Geometry` item. Add evolving values with the fourth node field on the output, for example `["GeometryNodeRepeatOutput", {}, {}, {"repeat_items": [["GEOMETRY", "Geometry"], ["FLOAT", "Value"]]}]`; the matching `Geometry` and `Value` sockets then exist on both `rin` and `rout`, and you can accumulate with a `ShaderNodeMath` (for example `rin.Value → math.0`, `math.Value → rout.Value`). Declare simulation state the same way with `state_items`; both replace the collection's defaults, so keep `["GEOMETRY", "Geometry"]` in the list to retain geometry passthrough.
 
 ### Terrain-style deformation
 
@@ -374,12 +374,13 @@ finally:
     eo.to_mesh_clear()
 
 result = {"inputs": inputs, "evaluated": evaluated,
-          "source_mesh": {"verts": len(ob.data.vertices), "faces": len(ob.data.polygons)},
+          "source_mesh": {"verts": len(getattr(ob.data, "vertices", ())),
+                          "faces": len(getattr(ob.data, "polygons", ()))},
           "modifier_order": [(m.name, m.type) for m in ob.modifiers],
           "warnings": [w.message for w in getattr(mod, "node_warnings", [])]}
 ```
 
-`plain()` keeps `result` JSON-serialisable for `execute_blender_code`: `OBJECT`, `COLLECTION`, `MATERIAL`, and `IMAGE` inputs are reported as datablock names (for example `"Instance": "Tree"`), and vectors/matrices become lists.
+`plain()` keeps `result` JSON-serialisable for `execute_blender_code`: `OBJECT`, `COLLECTION`, `MATERIAL`, and `IMAGE` inputs are reported as datablock names (for example `"Instance": "Tree"`), and vectors/matrices become lists. `source_mesh` reports 0/0 for curve objects (such as the Pipe recipe), which have no `vertices` or `polygons`.
 
 3. **Exercise a second value.** On a one-quad `Panel`, `Steps=0` should return 4 verts / 1 face and `Steps=2` 25 verts / 16 faces; the source mesh counts must not change.
 4. **Check warnings and order.** `warnings` should be empty; `modifier_order` should show the GN modifier in the intended stack position.
@@ -456,9 +457,9 @@ finally:
 - **A node input appears missing in `--describe` or a link fails** — only enabled sockets of the current mode/`data_type` exist, and dynamic nodes swap sockets → set the node's props first, rerun `--describe` or the dynamic probe, and read the enabled names from the `KeyError`'s `have [...]` list; for example Distribute Points under POISSON replaces `Density` with `Distance Min`, `Density Max`, and `Density Factor`.
 - **Sampled image values differ between builds or sRGB reads as raw data** — Blender 5.3.0 has a Geometry Nodes Image Texture color-space issue (#166995) → check the image color space and recheck the graph on Blender 5.3.1; `gn_builder` reports this in `node_warnings`.
 - **`--set` fails with `unknown modifier input 'X'. Available: [...]`** — the socket is not exposed on the group interface, is a geometry socket (always excluded), or the name is misspelled → add `["X", "FLOAT", ...]` to the spec's `inputs` and pass the exact socket name (case and spaces matter).
-- **`--set` or `set=` without a target is rejected** — `--set needs --apply OBJECT` is raised because modifier inputs only exist on an attached modifier → pass `apply_to="Panel"` / `--apply Panel` together with the values.
+- **`--set` or `set=` without a target is rejected** — `--set needs --apply OBJECT` is raised for non-empty values because modifier inputs only exist on an attached modifier (an empty `--set` is a no-op) → pass `apply_to="Panel"` / `--apply Panel` together with the values.
 - **A modifier value appears unchanged after `mod["Socket_2"] = ...` or indexing a guessed key** — guessed RNA keys do not address the real input property → resolve the interface item and use `getattr(mod.properties.inputs, socket.identifier).value` (or `.type = "ATTRIBUTE"` plus `.attribute_name` for field inputs).
-- **Modifier input has the wrong type or value after `--set`** — comma lists become float tuples, `true`/`false` become booleans, other text stays a string, and `@name` switches non-string inputs to attribute mode → match the syntax to the socket type and pass each key once in the `set` list; string inputs keep a literal leading `@`.
+- **Modifier input has the wrong type or value after `--set`** — comma lists become float tuples, `true`/`false` become booleans, other text stays a string, and `@name` switches field-capable numeric/vector/boolean inputs to attribute mode (typed `OBJECT`/`COLLECTION`/`MATERIAL`/`IMAGE` inputs still need a datablock name) → match the syntax to the socket type and pass each key once in the `set` list; string inputs keep a literal leading `@`.
 - **Spec rejected with `'Name' is an existing artist datablock. Give the spec a new name`** — the name belongs to a tree `gn_builder` does not own, including a generated tree that was renamed or duplicated (the ownership marker keeps the original name) → choose a unique spec name for new graphs, never target artist node groups, and rebuild only under the original generated name.
 - **`ReferenceError: StructRNA of type GeometryNodeTree has been removed` after a rebuild** — a successful rebuild removes the old tree and remaps users, invalidating cached Python references → re-read `mod.node_group` after every `gn_builder.run()` that replaces a tree.
 - **Calling `g.run(spec="...")` with an inline JSON string fails** — a string `spec` is opened as a file path → pass a Python `dict` in MCP; use strings only for saved `.json` spec files.

@@ -379,7 +379,7 @@ python ../scripts/run_in_blender.py --blend wet.blend --tool lightning -- --fram
 ```
 
 ```powershell
-python ../scripts/run_in_blender.py --blend morning.blend --tool precipitation -- --type snow --intensity moderate --ground Terrain Roofs --seed 27 --save snowfall.blend
+python ../scripts/run_in_blender.py --blend mist.blend --tool precipitation -- --type snow --intensity moderate --ground Terrain Roofs --seed 27 --save snowfall.blend
 python ../scripts/run_in_blender.py --blend snowfall.blend --tool surface_weather -- --objects Terrain Roofs --snow 0.8 --snow-depth 0.06 --vertex-mask --save winter.blend
 ```
 
@@ -425,13 +425,13 @@ python ../scripts/run_in_blender.py --blend snowfall.blend --tool surface_weathe
 | `sky` | True | `--no-sky` leaves the world/animation untouched |
 | `seed` | 0 | Bolt branch/start jitter |
 
-- **Envelope:** each stroke peaks on its frame, drops to 20% the next frame, 5% two frames later, then off; the envelope also keys zero on `start − 1` and after the final stroke. Stroke gap = `max(2, round(0.05 × fps))` frames plus 0..gap random jitter (≈ 50 ms at 24 fps). Keyframes are inserted with `LINEAR` interpolation (the user's keyframe preference is restored).
+- **Envelope:** each stroke peaks on its frame, drops to 20% the next frame, 5% two frames later, then off; the envelope also keys zero on `start − 1` and after the final stroke. Stroke gap = `max(2, round(0.05 × fps))` frames plus 0..gap random jitter (2–4 frames ≈ 83–167 ms at 24 fps). Keyframes are inserted with `LINEAR` interpolation (the user's keyframe preference is restored).
 - **Flash light:** Sun lamp `ENV_Storm_Flash`, color `(0.78, 0.84, 1.0)`, angular angle 12°, energy = `base × envelope`. When an owned `scene_mood` SUN-type key lamp exists (the daytime Sun or the night Moon lamp both qualify), `base = max(key_energy × 2.5, 1.0) × strength`; with no key lamp, `base = 2.0 × strength`. A low-energy Sun still counts as a key (for example under heavy overcast), so the `1.0` floor applies whenever that lamp exists. It aims from the strike direction toward `strike + height × 0.6`. Establish the `scene_mood` key before running lightning so the flash is scaled relative to it.
 - **Bolt:** curve object `ENV_Storm_Bolt` + emission material `ENV_Storm_Bolt` (color `(0.8, 0.86, 1.0)`), emission strength keyed `400 × envelope × strength`. Geometry: main channel from cloud top (strike ± 20% height in XY, + height) to the strike using midpoint displacement (depth 7, jag 0.12), 4 downward branches, bevel radius `height × 0.0012` tapering 60% toward the ground, `visible_shadow = False`.
 - **Sky flash:** if `sky` is enabled and the world's Background node `Strength` input is not linked, it keys `Strength = s0 × (1 + 3 × envelope × strength)` and restores `s0` after. If `Strength` is linked, the sky flash is skipped. Keep `--no-sky` when an existing world or its animation must remain untouched.
 - **Strike placement:** `--at X Y` uses that ground point; otherwise in view behind the subject: `camera_forward × distance + camera_right × distance × 0.25`, Z = 0; with no camera, `(0, distance, 0)`.
 - **Return keys:** `ok`, `flash_frames`, `keys`, `light`, `peak_strength`, `strike`, plus `bolt` and `sky_flash` when created.
-- **Review:** inspect the frame before the hit, the peak, and the decay. Use 1–3 flashes per shot; constant flashing reads as a strobe, not a storm. Real strikes are 3–4 return strokes 40–60 ms apart, 0.2–0.5 s total, with cloud-to-ground bolts starting 1–3 km up; default `height` 450 m and `distance` 300 m are a storm-scale starting point for typical scenes.
+- **Review:** inspect the frame before the hit, the peak, and the decay. Default `height` 450 m and `distance` 300 m are a storm-scale starting point for typical scenes; stroke timing, bolt altitude, and flash-count guidance are in the [Weather Value Library](#weather-value-library).
 
 ## Verification and Loop Checks
 
@@ -484,8 +484,7 @@ Check vertex-color interpolation on coarse surfaces: large faces smear puddle/sn
 | Water | IOR 1.33; roughness 0–0.05 still, 0.05–0.15 rippled |
 
 - Visible density is far lower than physical density (thousands of tiny drops per m³). `precipitation.py` uses 5–80 visible streaks per m³; storms read better with fog and wind than with more particles.
-- Wind tilts rain: 2–5 m/s for a slant, 10+ m/s for a storm. Gusts: keyframe the modifier's `Wind` input.
-- Rain is lit by what is behind it. Rim and backlight it (street lamps, headlights, a bright sky). Against a bright sky it reads dark; against a dark background it reads bright.
+- Wind and lighting guidance: see [Materials and rain splashes](#materials-and-rain-splashes).
 
 ### Wet surfaces (after Lagarde, "Water drop" series)
 
@@ -533,7 +532,7 @@ Check vertex-color interpolation on coarse surfaces: large faces smear puddle/sn
 - **Distant fog or geometry vanishes / fog box cut** — EEVEE `volumetric_start`/`volumetric_end` does not enclose the fog, or camera `clip_end` (default 1000 m) is too small → set a tight range that encloses the fog and raise camera `clip_end` for wide terrain; `scene_mood` sizes `volumetric_end` from the fog box.
 - **Cycles volumetric fog is noisy or slow** — volumes converge slowly and dense/thin mixes are expensive → 256+ samples with adaptive sampling + OIDN, render a separate fog pass (own view layer, others holdout), try `cycles.volume_biased = True` for simple homogeneous fog, set `volume_bounces` 0 for single scattering or 1–2 for bright dense fog, and enable `use_volume_guiding` for dense lit fog.
 - **Sky looks blown out when raising strength** — physical sky models are bright by default → keep sky strength balanced with the Sun lamp/exposure and tune haze with `aerosol_density` (2–5 hazy, 0.3 crisp) and `altitude` (2000+ crisp mountain) instead.
-- **Rain is invisible or reads wrong against the sky** — rain is lit by what is behind it, and defaults start unlit → add backlight/rim light against a darkness background; against a bright sky rain reads dark. Start `moderate` and tune `--distance` before `--density`.
+- **Rain is invisible or reads wrong against the sky** — rain is lit by what is behind it (its material has no emission) → add backlight/rim light against a dark background; against a bright sky rain reads dark. Start `moderate` and tune `--distance` before `--density`.
 - **Precipitation count is capped or frame rate drops** — count = camera box volume × visible density, capped at 400,000 with a `warning` → reduce `--distance` (default 18 m) or `--density`; the box top is clamped at `lo_z + 15` m, so extra distance cannot raise the rain column above that cap.
 - **Rain passes through roofs, or splashes appear where they should not** — no ground objects were supplied, or sheltered/off-screen surfaces are included → pass `--ground` objects that should interrupt precipitation (linked into `<Name>_Ground`) and inspect roof edges and sheltered areas; use `--no-splash` where contact is out of frame.
 - **Rain streak length changes with frame rate or looks smeared** — streak = effective speed × `0.5 / fps` (180° shutter), heavy/storm rain is 1.25× faster, and a second long motion blur smear compounds it → judge `streak_m` at delivery resolution and avoid double motion smear.

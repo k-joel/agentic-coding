@@ -191,7 +191,7 @@ Workflow:
    |---|---|
    | `ok`, `pass` | Execution status vs acceptance status; validation failures return `ok: true`, `pass: false` |
    | `source`, `blender`, `id`, `version`, `permissions` | Resolved source path, Blender version, manifest id/version, sorted permission names (`[]` when none) |
-   | `stage`, `cycles` | Last stage reached; `cycles` is `0` without `--exercise`, otherwise the last cycle attempted (`2` after both succeed) |
+   | `stage`, `cycles` | Last stage reached; `cycles` is `0` without `--exercise`, otherwise the last completed register/unregister cycle (`0` if registration or teardown raised before completing one; `2` after both succeed) |
    | `files`, `scripts`, `bytes` | Archive member count, `.py` member count, zip byte size |
    | `error`, `log_tail` | Error message on failure; `log_tail` holds the last 12 lines of extension-build output when the build fails |
    | `added`, `removed` | Sorted registration-state differences (up to 30 each) when `--exercise` detects a leak |
@@ -202,14 +202,14 @@ Workflow:
    {"ok":true,"pass":true,"source":".../my_tool","stage":"complete","blender":"5.3.0","cycles":0,"id":"my_tool","version":"1.0.0","permissions":[],"files":4,"scripts":3,"bytes":2626}
    ```
 
-   `--exercise` returns the same payload with `"cycles":2`. Always pass `--require-pass` to the runner: a missing manifest returns an abbreviated `{"ok":true,"pass":false,"stage":"manifest",...,"error":"FileNotFoundError: ...blender_manifest.toml"}` and, without `--require-pass`, exits 0 because `ok` is still true. With `--require-pass` the runner exits 3 whenever the final result lacks `pass: true`.
+   `--exercise` returns the same payload with `"cycles":2`. Always pass `--require-pass` to the runner: a missing manifest returns an abbreviated `{"ok":true,"pass":false,"stage":"manifest",...,"error":"FileNotFoundError: ...blender_manifest.toml"}` and, without `--require-pass`, exits 0 because `ok` is still true. With `--require-pass` the runner exits 3 only for a completed `ok: true` result whose final payload lacks `pass: true`; an `ok: false` payload (such as a missing `--source-dir` or extension directory) or a nonzero Blender exit returns 1 first.
 
 3. **Triage failures by stage.**
 
    | Stage / field | Likely cause | Fix |
    |---|---|---|
-   | `ok: false` with no stage / usage | Required `--source-dir` flag missing or an invalid argument, reported by the CLI parser | Pass `--source-dir <dir>`; read the JSON `error` and `usage` |
-   | `manifest` + `error` | Missing extension directory or `blender_manifest.toml`, TOML error, or `type != "add-on"` | Fix the path or manifest fields and rerun |
+   | `ok: false` with no stage | Required `--source-dir` flag missing or invalid argument reported by the CLI parser (with `usage`), or a nonexistent extension directory raised before the result dict (no `usage`) | Pass an existing `--source-dir <dir>`; read the JSON `error` (and `usage` for parser errors) |
+   | `manifest` + `error` | `blender_manifest.toml` missing inside an existing directory, TOML error, or `type != "add-on"` | Fix the manifest fields or the directory path and rerun |
    | `build` + `log_tail` | Blender's `extension build` rejected the package | Read the log tail; validate the manifest manually with `extension validate` |
    | `archive` + `error` | Archive lacks `__init__.py` / `blender_manifest.toml`, or packaged `.py` fails to compile | Fix the source layout or syntax and rebuild |
    | `registration` + `added`/`removed` | `register()`/`unregister()` leaked a type, RNA property, or handler | Correct teardown order and guards; rerun `--exercise` |

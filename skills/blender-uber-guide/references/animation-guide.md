@@ -47,7 +47,7 @@ Set `scene.render.fps` / `scene.render.fps_base` and the frame range **before** 
 | `../scripts/retarget.py` | Transfer world-space rotation change from rest plus scaled hip travel from a source skeleton onto a target skeleton's slotted action | `retarget.run(source=..., target=..., ...)` | `python ../scripts/run_in_blender.py --blend mocap.blend --tool retarget -- --source Mocap --target Actor --show-map` |
 | `../scripts/bake_action.py` | Visual-key control-rig clips onto an export skeleton, optional root motion, muted `CLIP_` NLA tracks; list clips | `bake_action.run(source=..., target=..., ...)` | `python ../scripts/run_in_blender.py --blend rig.blend --tool bake_action -- --list` |
 | `../scripts/loop_check.py` | Seam pop/hitch check on endpoints and neighboring frames; optional endpoint fix | `loop_check.run(object=..., action=..., ...)` | `python ../scripts/run_in_blender.py --blend baked.blend --tool loop_check --require-pass -- --object GAME_RIG_Body --action GAME_RIG_Body\|Walk` |
-| `../scripts/analysis/orbit_layout_manifest.py` | Offline stdlib-only orbit arc/marker manifest generator (host Python, no `bpy`) | not a `bpy` tool | `python ../scripts/analysis/orbit_layout_manifest.py --out orbit_manifest.json --radii 0.82 0.93` |
+| `../scripts/analysis/orbit_layout_manifest.py` | Offline stdlib-only orbit arc/marker manifest generator (host Python, no `bpy`) | not a `bpy` tool | `python ../scripts/analysis/orbit_layout_manifest.py --out "D:\work\orbit_manifest.json" --radii 0.82 0.93` |
 
 Invocation contract:
 
@@ -312,7 +312,7 @@ python ../scripts/run_in_blender.py --blend baked.blend --tool bake_action -- --
 1. **List first.** `--list` returns every action's `name`, `range`, `slots` (`type:name`), `fcurves`, `users`, `fake_user`, and `cyclic`. Use it to pick the intended clips on rigs with many actions.
 2. **Choose clips.** Without `--actions`, the script takes all non-empty actions owned by the source: assigned to the source, stashed in its NLA strips, or carrying an `OBJECT` slot whose users include the source or whose name matches the source when unused. It skips `QA_` prefixed actions and `<target>|` actions. A fake user alone does not select a clip.
 3. **Bake** with optional root motion and frame `--step` (default 1; last frame always sampled).
-4. **Verify** the returned `baked[]` records and `target_constraints_muted`, then run `loop_check.py --require-pass`, then export and re-import-verify the delivered clip headless (`check_export.py` with `--require skin animation`; [export-optimization-guide.md](export-optimization-guide.md)).
+4. **Verify** the returned `baked[]` records and `target_constraints_muted`, then run `loop_check` through the runner with `--require-pass`, then export and re-import-verify the delivered clip headless (`check_export` with `--require skin animation`; [export-optimization-guide.md](export-optimization-guide.md)).
 
 | CLI flag / `run()` kwarg | Effect |
 |---|---|
@@ -374,7 +374,7 @@ Result schema and verdict:
 | Key | Meaning |
 |---|---|
 | `loops` | `true` when no bone/object exceeds the endpoint tolerances (`pops` empty) |
-| `pops` | Up to 10 worst mismatches: `{"bone", "rot_deg", "loc_m"}`, worst rotation weighted first |
+| `pops` | Up to 10 worst mismatches: `{"bone", "rot_deg", "loc_m"}`, sorted worst-first by `rot_deg + 100 * loc_m` |
 | `hitches` | Up to 10 seam velocity faults: `{"bone", "deg_per_frame_in", "deg_per_frame_out", "kind"}`, where `kind` is `"kink"` or `"dip"` |
 | `pass` | `true` only when `loops` is true **and** `hitches` is empty — `--require-pass` keys off this |
 | `note` | Present when hitches exist: match tangents or re-pose frames `f0+1` / `f1-1` |
@@ -470,15 +470,16 @@ Transition plan manifest (`texture_transition_plan.v1`), as produced by the unve
 
 - What the upstream validator checked: each state's non-black bounding box (luminance > 12); mismatched canvas `size` across states warns to register/crop first; consecutive states whose bbox edges drift by more than 20 px warn to avoid direct full-image crossfade. Author the manifest by hand or with your own host-side Pillow script; do not install Pillow into Blender's Python.
 - **Failure modes the plan prevents:** whole-frame crossfades between unrelated crops; Python handler-only playback in export deliverables; texture swaps that change silhouette, crop, or scale at the same moment as decorative motion; aura/background/HUD pixels mixed into the avatar surface; morph pulses that break locked geometry constraints such as constant depth.
-- **Frame stepping:** choose per-layer transition frames, set the scene frame first, then key the layer's channel. Key material sockets on the material's `node_tree` (slot `id_type="NODETREE"`); check socket names and shader setup in [materials-guide.md](materials-guide.md).
+- **Frame stepping:** choose per-layer transition frames, set the scene frame first, then key the layer's channel. Key material sockets on the material's `node_tree` (slot `id_type="NODETREE"`); put glow-only layers on a dedicated glow material (for example `MAT-avatar-glow`) so fading it leaves the base avatar untouched. Check socket names and shader setup in [materials-guide.md](materials-guide.md).
 
 ```python
 import bpy
 
 scene = bpy.context.scene
-mat = bpy.data.materials["MAT-avatar"]
+mat = bpy.data.materials["MAT-avatar-glow"]   # dedicated glow material, not the base avatar
 tree = mat.node_tree
-alpha = tree.nodes["Principled BSDF"].inputs["Alpha"]   # look up via inputs.get(name) if unsure
+node = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
+alpha = node.inputs["Alpha"]
 
 # Hold the base state, then fade only the glow layer between frames 12 and 20
 for frame, a in [(1, 1.0), (12, 1.0), (20, 0.0), (24, 0.0)]:
@@ -506,7 +507,7 @@ Recipe:
 1. **Generate an orbit manifest** offline with normalized radii (fractions of subject radius), marker angles, and arc break angle:
 
 ```bash
-python ../scripts/analysis/orbit_layout_manifest.py --out orbit_manifest.json \
+python ../scripts/analysis/orbit_layout_manifest.py --out "D:\work\orbit_manifest.json" \
   --radii 0.82 0.93 --markers 0 90 180 270 --arc-break-deg 18
 ```
 
@@ -643,7 +644,7 @@ for marker in scene.timeline_markers:
 - **`AttributeError: 'Action' object has no attribute 'fcurves'` or old scripts silently find no curves** — Blender 5.3 actions are layered (`layers → strips → channelbags → fcurves`) and `action.fcurves` no longer exists → iterate channelbags or use `bpy_extras.anim_utils.action_get_channelbag_for_slot(action, slot)` for reads and `action_ensure_channelbag_for_slot(action, slot)` for authoring.
 - **Action assigned but nothing moves (or the wrong character moves)** — the ID's `animation_data.action_slot` is unset or points at another ID's slot, and multi-slot NLA strips need `strip.action_slot` → resolve the slot explicitly (`slot.identifier`, `slot.target_id_type`) and assign `ad.action_slot` / `strip.action_slot`.
 - **Keys saved onto the wrong frame or pose** — the property was set before calling `scene.frame_set(frame)` or the pose was never evaluated → call `frame_set` (with `subframe` when needed) before assigning values and `keyframe_insert`; set fps before authoring.
-- **Robotic, uniform motion** — default `LINEAR` or keying every frame kills weight and arcs → keep sparse keys and Bezier auto-clamped handles for organic motion, Linear only for mechanical/constant speed, and Constant for holds.
+- **Robotic, uniform motion** — leaving keys on `LINEAR` (or opting into it) or keying every frame kills weight and arcs → keep sparse keys and Bezier auto-clamped handles for organic motion, Linear only for mechanical/constant speed, and Constant for holds.
 - **Rotation flips or takes the long way around past 180°** — animating `rotation_euler` through wide angles or mixing quaternion signs → use `rotation_quaternion` with sign continuity (`if q.dot(prev) < 0: q.negate()`) or split Euler spins into sub-180° keys.
 - **Only one axis moved when a transform should animate** — `keyframe_insert("location", index=0)` keys X only → omit `index` to key all components, or pass the intended component explicitly.
 - **Action lost on reload** — a new action had only the active-action user and it was cleared → keep it via an NLA strip or `act.use_fake_user = True` (fake user alone is not clip ownership for `bake_action`).

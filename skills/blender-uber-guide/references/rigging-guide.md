@@ -61,13 +61,13 @@ print(rigify_build.run(add="basic_human", fit="Body"))
 
 Rigify is bundled with Blender. Use it for humanoid bipeds (and metarigs for quadrupeds and creatures); the generated rig provides IK/FK limb switches, stretchy limbs, spine bend/twist controls, and custom bone shapes (the `human` metarig adds face controls).
 
-Pipeline: `body.blend` → add + fit → `metarig.blend` → place joints → `generate` → `control.blend` → optional `--game-skeleton` → `game_rig.blend` → bake ([animation-guide.md](animation-guide.md)) → export ([export-optimization-guide.md](export-optimization-guide.md)).
+Pipeline: `body.blend` → add + fit → `fitted.blend` → place joints → `generate` → `control.blend` → optional `--game-skeleton` → `game_rig.blend` → bake ([animation-guide.md](animation-guide.md)) → export ([export-optimization-guide.md](export-optimization-guide.md)).
 
 ### 1. Add and fit a metarig
 
 ```bash
 python ../scripts/run_in_blender.py --blend body.blend --tool rigify_build -- \
-  --add basic_human --fit Body --save metarig.blend
+  --add basic_human --fit Body --save fitted.blend
 ```
 
 - `--add` choices: `basic_human` (game-friendly; pair with separate facial shape keys), `human` (detailed face rig; add `--no-face` to strip face bones for games), `basic_quadruped`, `horse`, `wolf`, `cat`, `bird`, `shark`.
@@ -368,9 +368,9 @@ Run this gate before any engine delivery:
 1. **Skeleton clean:** `rig_check --require-pass` returns no errors; triage warnings (roll, mirror pairing, root, constraints).
 2. **Bind clean:** `bind_mesh` report shows `unweighted_verts == 0` and `max_influences <= 4`; `rig_check --fix` applied only if needed, then re-checked without `--fix`.
 3. **Deformation reviewed:** all six stress poses rendered and inspected; joint corrections re-tested; `QA_Stress` is not in the production file.
-4. **Motion baked and loop-checked:** control-rig clips baked onto the export skeleton with `bake_action.py`, verified with `loop_check.py --require-pass`, with root motion compared before and after ([animation-guide.md](animation-guide.md)).
+4. **Motion baked and loop-checked:** control-rig clips baked onto the export skeleton with `bake_action.py`, verified with `loop_check` through the runner using `--require-pass`, with root motion compared before and after ([animation-guide.md](animation-guide.md)).
 5. **Game skeleton clean:** target constraints muted/cleaned after baking; re-run `rig_check` on the export skeleton with the destination profile (`game`, `roblox`, `unity`, `unreal`).
-6. **Export and re-import:** export with the destination preset (`export_asset.py`) and re-import-verify the delivered file headless with `check_export.py --require-pass --require skin animation` (add `morphs` for faces) — format rules, presets, and verification details live in [export-optimization-guide.md](export-optimization-guide.md). Mesh-level QA (z-fighting, floating parts, UVs, missing textures) follows [asset-qa-guide.md](asset-qa-guide.md).
+6. **Export and re-import:** export with the destination preset (`export_asset.py`) and re-import-verify the delivered file headless with `run_in_blender.py --tool check_export --require-pass -- --require skin animation` (add `morphs` for faces) — format rules, presets, and verification details live in [export-optimization-guide.md](export-optimization-guide.md). Mesh-level QA (z-fighting, floating parts, UVs, missing textures) follows [asset-qa-guide.md](asset-qa-guide.md).
 7. **Report what was actually verified:** name the poses, frames, profiles, and checks that ran; a check skipped is a gap, not a pass.
 
 Engine export rules for rigs:

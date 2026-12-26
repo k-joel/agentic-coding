@@ -178,7 +178,7 @@ result = track_camera.run(clip=r"C:/shots/dolly.mp4", sensor=36, focal=35, setup
 | `min_frames` | `10` | Tracks shorter than this are deleted before solving |
 | `max_error` | `2.0` | If the first solve is valid but error exceeds half this value, tracks above `max_error` are removed and the clip is solved again |
 | `tripod` | `False` | Rotation-only solve for nodal pans; switches off keyframe selection and enables the tripod solver |
-| `setup_scene` | `True` | When the solve succeeds, set the scene frame range and run `clip.setup_tracking_scene()` |
+| `setup_scene` | `True` | When the solve succeeds, set the scene frame range and run the Set Up Tracking Scene operator (`bpy.ops.clip.setup_tracking_scene()`) under a Clip Editor override |
 
 **What the solve does:**
 
@@ -186,7 +186,7 @@ result = track_camera.run(clip=r"C:/shots/dolly.mp4", sensor=36, focal=35, setup
 2. Sets `sensor_width` first, then `focal_length` — focal length is stored in pixels, so a later sensor change rescales the mm value. Configures tracking: pattern/search sizes 21/71, motion model `Loc`, brute force and normalization on, correlation minimum 0.75, keyframe selection on unless `tripod`, automatic focal refinement when `focal` is `None`.
 3. Uses the largest window area as a Clip Editor, detects features at the first and last frames (margin 16), tracks forward from the start and backward from the end, selects all markers, and deletes tracks shorter than `min_frames`.
 4. Solves; if `solved` and `solve_error_px > max_error * 0.5`, deletes tracks above `max_error` and re-solves, reporting how many were removed.
-5. If `solved` and `setup_scene`, sets the scene frame range to the clip range and runs `clip.setup_tracking_scene()`; `camera` reports the scene camera name when present.
+5. If `solved` and `setup_scene`, sets the scene frame range to the clip range and runs the Set Up Tracking Scene operator (`bpy.ops.clip.setup_tracking_scene()`) with a Clip Editor context override; `camera` reports the scene camera name when present.
 
 **Result:**
 
@@ -208,7 +208,7 @@ result = track_camera.run(clip=r"C:/shots/dolly.mp4", sensor=36, focal=35, setup
 - **Strip timing:** use `left_handle`, `right_handle` and `duration`; the older final-handle names are deprecated. Strip keyframes belong to the scene's action.
 - **Multitrack files:** `strips.new_movie` and `strips.new_sound` accept a stream index to select a stream from a file that contains several audio/video streams.
 - **Effects depend on strips:** removing a strip can also remove connected effects (such as crossfades). Reacquire effects by name after edits.
-- **Blender 5.3 VSE behavior:** `overlap_mode = "RIPPLE"` controls rippling strip overlap (alongside `"OVERWRITE"` and `"SHUFFLE"`); strips are no longer clamped to content by default (`preferences.edit.clamp_strips_by_default`). Scene strips follow their source scene's range; `sequencer.update_scene_frame_range` is deprecated.
+- **Blender 5.3 VSE behavior:** `scene.tool_settings.sequencer_tool_settings.overlap_mode = "RIPPLE"` controls rippling strip overlap (alongside `"OVERWRITE"` and `"SHUFFLE"`); strips are no longer clamped to content by default (`preferences.edit.clamp_strips_by_default`). Scene strips follow their source scene's range; `sequencer.update_scene_frame_range` is deprecated.
 - **Sequencer context:** in 5.x the sequencer uses `context.sequencer_scene`; the workspace property `workspace.sequencer_scene` chooses which scene the Video Sequencer shows, and `vse_edit.py` sets it when available.
 - **Video output:** set `scene.render.image_settings.media_type = "VIDEO"` before `file_format = "FFMPEG"`.
 - **Blender 5.3.1 corrective release:** re-evaluate tracked footage after changing tracking settings, and recheck scene-strip view-layer names against the final render.
@@ -230,5 +230,5 @@ result = track_camera.run(clip=r"C:/shots/dolly.mp4", sensor=36, focal=35, setup
 - **Edit looks graded, washed out or wrong compared with plates** — the edit forces view transform `Standard` and look `None` for editorial pass-through; scene-linear EXR plates need correct strip color space → don't add a second grade, check strip color space for EXR, and route lighting/grade work through [compositing-guide.md](compositing-guide.md) or [rendering-guide.md](rendering-guide.md).
 - **Mixed frame rates drift or play at the wrong speed** — the tool sets integer fps with `fps_base = 1.0` and never retimes clips → match `--fps` to the intended timeline; for fractional rates or mixed sources, set explicit time bases and retime/conform sources before sequencing, then verify `fps`, `duration_s` and decoded output.
 - **MCP call succeeds but the editable project was not saved** — `save` is consumed by the CLI wrapper, not a `run()` parameter (`**_` swallows an extra `save=` keyword) → save with `bpy.ops.wm.save_as_mainfile(filepath=..., copy=True)` from MCP code, or pass `--save file.blend` to the headless runner.
-- **Custom strip edits lose their effects or use the wrong handle properties** — removing a strip can remove connected effects, and Blender 5.x uses `left_handle`, `right_handle`, `duration` and `context.sequencer_scene` → reacquire effects by name after edits, use the 5.x handle API, and set `overlap_mode = "RIPPLE"` for rippling overlap behavior.
+- **Custom strip edits lose their effects or use the wrong handle properties** — removing a strip can remove connected effects, and Blender 5.x uses `left_handle`, `right_handle`, `duration` and `context.sequencer_scene` → reacquire effects by name after edits, use the 5.x handle API, and set `scene.tool_settings.sequencer_tool_settings.overlap_mode = "RIPPLE"` for rippling overlap behavior.
 - **Tracking edits misbehave after changing settings or scene strips after a minor upgrade** — Blender 5.3.1 changed tracking-setting re-evaluation and scene-strip view-layer bindings → re-evaluate tracked footage after changing tracking settings and recheck scene-strip view-layer names against the final render.

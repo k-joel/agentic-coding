@@ -133,11 +133,13 @@ Use segmentation before mesh construction whenever the source image contains ove
   "schema": "source_part_seed_manifest.v1",
   "image": "source.png",
   "parts": [
-    {"name": "leaf_top", "class": "structural", "bbox": [x, y, w, h], "mode": "non_background"},
-    {"name": "face_shell", "class": "structural", "polygon": [[x, y], [x, y]], "mode": "polygon"}
+    {"name": "leaf_top", "class": "structural", "bbox": [120, 80, 640, 720], "mode": "non_background"},
+    {"name": "face_shell", "class": "structural", "polygon": [[120, 80], [760, 80], [760, 800], [120, 800]], "mode": "polygon"}
   ]
 }
 ```
+
+Coordinates are placeholder pixel values; replace them with measured values.
 
 | `mode` | Mask rule inside the part's polygon/bbox |
 |---|---|
@@ -403,7 +405,7 @@ def export_glb(filepath, objects):
     return {"filepath": filepath, "size_mb": round(size_mb, 2), "under_15mb": size_mb <= 15.0}
 ```
 
-Default material presets unless the user specifies: `MAT-frame-metal` `(0.08, 0.08, 0.10, 1.0)`, metallic 1.0, roughness 0.25; `MAT-lens-mirror` `(0.05, 0.08, 0.15, 1.0)`, metallic 0.8, roughness 0.05, IOR 1.5; `MAT-pad-silicone` `(0.65, 0.63, 0.60, 1.0)`, metallic 0.0, roughness 0.7. Only Principled BSDF nodes export cleanly to glTF; no procedural nodes. Export constraints: GLB embedded only (single file, no sidecar `.bin` or external texture URIs), PNG textures ≤ 1024×1024, no Draco or KTX2 compression, no bone animations, file ≤ 15 MB hard cap (≤ 8 MB ideal), per-part triangle cap 30,000 with the detail-level targets above.
+Default material presets unless the user specifies: `MAT-frame_metal` `(0.08, 0.08, 0.10, 1.0)`, metallic 1.0, roughness 0.25; `MAT-lens_mirror` `(0.05, 0.08, 0.15, 1.0)`, metallic 0.8, roughness 0.05, IOR 1.5; `MAT-pad_silicone` `(0.65, 0.63, 0.60, 1.0)`, metallic 0.0, roughness 0.7. Only Principled BSDF nodes export cleanly to glTF; no procedural nodes. Export constraints: GLB embedded only (single file, no sidecar `.bin` or external texture URIs), PNG textures ≤ 1024×1024, no Draco or KTX2 compression, no bone animations, file ≤ 15 MB hard cap (≤ 8 MB ideal), per-part triangle cap 30,000 with the detail-level targets above.
 
 If the GLB exceeds 15 MB, apply Decimate and re-export:
 
@@ -556,7 +558,7 @@ def fit_boundary_to_contour(obj, source_xz, iterations=50):
     return {"object": obj.name, "boundary_verts": len(loop), "samples": len(src)}
 ```
 
-- **Correspondence start point matters.** `resample_closed` starts at `source_xz[0]` and `fit_boundary_to_contour` maps it to the first vertex of `boundary_loop`. Rotate the source list so index 0 is the same landmark as the loop's first vertex (for example the topmost point or a named seam point) before fitting. After `record_boundary_loop(obj)`, re-check the loop's start vertex and direction against the source contour (the recorded loop starts at the lowest boundary vertex index).
+- **Correspondence start point matters.** `resample_closed` starts at `source_xz[0]` and `fit_boundary_to_contour` maps it to the first vertex of `boundary_loop`. Rotate the source list so index 0 is the same landmark as the loop's first vertex (for example the topmost point or a named seam point) before fitting. After `record_boundary_loop(obj)`, re-check the loop's start vertex and direction against the source contour (the recorded loop starts at the lowest boundary vertex index). If the source contour winds opposite to the mesh boundary loop, reverse `source_xz` (for example `source_xz = source_xz[::-1]`) before fitting — opposite winding twists the boundary through `resample_closed`.
 - **Interior vertices and topology changes:** `make_contour_mesh` produces a triangulated polygon with boundary vertices only; the relaxation loop is a no-op there and boundary motion simply reshapes the flat part. For smooth interior deformation, give the part interior topology first (for example apply a level-1 Subdivision Surface to the flat part or add a grid fill), then call `record_boundary_loop(obj)` so `obj["boundary_loop"]` is re-derived from the actual mesh boundary edges. Subdivision splits boundary edges and adds boundary vertices (the 4-point square's true boundary vertex set becomes `{0, 1, 2, 3, 5, 6, 7, 8}`, recorded in mesh-edge traversal order), so the original `list(range(4))` is stale; `fit_boundary_to_contour` validates the recorded loop's length, vertex set, and cyclic order against the live mesh and refuses to move vertices on a mismatch. Every actual boundary vertex stays pinned while interior vertices relax.
 - **UV retention:** loop UVs are never rewritten here, so the original front-projected local coordinates still map the same crop to the reshaped surface. Remapping local UVs into an atlas rectangle is a separate step in [uv-texturing-guide.md](uv-texturing-guide.md).
 - **Depth comes last:** boundary fitting happens before side-depth/crown deformation. Depth may move Y and inner vertices but must not alter the front silhouette.
@@ -732,7 +734,8 @@ front_iou = None
 if os.path.isfile(mask_report_path) and os.path.getsize(mask_report_path) > 0:
     with open(mask_report_path, encoding="utf-8") as fh:
         front_iou = json.load(fh).get("iou")
-front_iou_pass = isinstance(front_iou, (int, float)) and front_iou >= iou_min
+front_iou_pass = (isinstance(front_iou, (int, float)) and not isinstance(front_iou, bool)
+                  and front_iou >= iou_min)
 result = {
     "expected_primary_parts": manifest_count,
     "actual_primary_parts": len(structural),

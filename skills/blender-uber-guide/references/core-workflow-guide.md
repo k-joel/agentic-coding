@@ -108,6 +108,8 @@ import bpy
 def reset_world(scene, color=(0.04, 0.04, 0.05, 1.0), strength=0.4):
     """Clear broken world nodes and rebuild a neutral Background -> Output World."""
     world = scene.world or bpy.data.worlds.new("World")
+    if world.users > 1:
+        world = world.copy()   # leave shared worlds untouched
     scene.world = world
     nodes = world.node_tree.nodes
     for node in list(nodes):
@@ -120,7 +122,7 @@ def reset_world(scene, color=(0.04, 0.04, 0.05, 1.0), strength=0.4):
     return world
 ```
 
-If the user wants HDRI lighting, override this afterwards with a loaded `.hdr` image and verify `env_image is not None`; lighting recipes live in [lighting-guide.md](lighting-guide.md). Do not reset a world the user deliberately authored.
+If the user wants HDRI lighting, override this afterwards with a loaded `.hdr` image and verify the Environment Texture node's `image` is not `None`; lighting recipes live in [lighting-guide.md](lighting-guide.md). Do not reset a world the user deliberately authored.
 
 ## Scene Audit and Setup
 
@@ -276,7 +278,7 @@ Generic attributes work on any domain; colour attributes are separate:
 
 ```python
 attr = me.attributes.get("mask") or me.attributes.new("mask", "FLOAT", "POINT")
-attr.data.foreach_set("value", [0.0, 0.5, 1.0])
+attr.data.foreach_set("value", [0.0, 0.5, 1.0, 1.0])  # one per vertex; GEO-quad has 4
 col = me.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
 me.color_attributes.active_color = col
 ```
@@ -672,7 +674,7 @@ This skill bundles 47 scripts in `scripts/` — 45 catalog tools, live-only `tra
 ### Runner Discovery and Catalog
 
 - `run_in_blender.py` resolves its catalog root as `Path(__file__).parents[2]` (the `skills/` directory), then globs `blender-*/scripts/*.py` for sibling skills that contain `SKILL.md`. This skill's directory name (`blender-uber-guide`) matches `blender-*`, so its scripts are discovered with no runner changes.
-- Skipped by the catalog: `_`-prefixed helpers (`_bpyx.py`), `run_in_blender.py` itself, and `track_camera.py` (live-only, because it needs a Clip Editor session — invoke it directly by script path).
+- Skipped by the catalog: `_`-prefixed helpers (`_bpyx.py`), `run_in_blender.py` itself, and `track_camera.py` (live-only, because Clip Editor operators need a real window — import it in the live MCP/GUI session and call `track_camera.run(clip=...)`; see [video-editing-guide.md](video-editing-guide.md)).
 - `scripts/analysis/*.py` are offline pure-`bpy`/stdlib helpers; the glob is non-recursive, so they are never exposed as headless `--tool` entries, and their plain JSON/path stdout does not satisfy the runner's `@@JSON@@` contract — do not launch them through `run_in_blender.py` (positional `SCRIPT.py` mode exits 1 with "Script emitted no @@JSON@@ result"). Run the pure-stdlib helpers (`atlas_region_mapper.py`, `fit_repair_queue.py`, `landmark_fit_report.py`, `orbit_layout_manifest.py`, `view_constraint_report.py`) with system Python directly, e.g. `python ../scripts/analysis/orbit_layout_manifest.py --out manifest.json`. Import and call the Blender-dependent helpers (`surface_texture_coverage_audit.py`, `collision_preflight.py`, `multires_bake_export.py`) inside Blender/MCP: `sys.path.insert(0, r"<skill-dir>/scripts/analysis"); import surface_texture_coverage_audit` (re-import each call). Their workflows are documented in [reference-validation-guide.md](reference-validation-guide.md) and [multiview-reference-modeling-guide.md](multiview-reference-modeling-guide.md).
 - Blender resolution order: `BLENDER_EXE` environment variable → `PATH` → standard install directories (newest version wins, including WSL2 + Windows Blender). `--which` prints the resolved executable.
 

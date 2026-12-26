@@ -89,7 +89,7 @@ The two analysis helpers live in `../scripts/analysis/` (outside the runner's no
 | `--set k=v ...` | — | Extra exporter kwargs; values coerced to int/float/`true`/`false`; `use_selection=false` / `selected_objects_only=false` are rejected so a full-scene export can never be misreported |
 | `--save` | — | Not accepted (`save=False`) |
 
-Use exactly one of `objects` or `collection`; omitting both exports the selected meshes/armatures/empties, else all matching objects in the active view layer. Hidden, viewport-disabled, or unselectable members (such as `make_lods` output) are revealed for the export and restored afterward; objects outside the active view layer (excluded collection, other scene) are dropped and listed in `warnings`. Read each `files[].objects` entry — it is the real exported membership. A mesh with non-unit scale triggers an unapplied-scale warning.
+Use exactly one of `objects` or `collection`; omitting both exports the selected meshes/armatures/empties, else all visible matching objects in the active view layer (hidden objects must be named explicitly). Explicitly named or `--collection` members that are hidden, viewport-disabled, or unselectable (such as `make_lods` output) are revealed for the export and restored afterward; objects outside the active view layer (excluded collection, other scene) are dropped and listed in `warnings`. Read each `files[].objects` entry — it is the real exported membership. A mesh with non-unit scale triggers an unapplied-scale warning.
 
 **Standard workflow:**
 
@@ -227,7 +227,7 @@ A live Multires modifier can export every evaluated subdivided face or omit scul
 
 `bake_export_cage(obj, normal_path, fbx_path, export_fbx=None)` preconditions:
 
-- Target mesh has UVs and is selectable in the active view layer; exactly one enabled Multires modifier, last in the stack, with sculpt levels.
+- Target mesh has UVs and is selectable in the active view layer; exactly one Multires modifier total (even a disabled one counts), last in the stack, enabled with non-zero sculpt levels.
 - Exactly one used material and one active Image Texture node (the bake target) with a **Non-Color** image; material and image must be single-user (`users == 1`).
 - A Principled BSDF with an **unlinked** Normal input (existing normal setups are never overwritten).
 - Absolute paths: `normal_path` ends in `.png`, `fbx_path` ends in `.fbx`, both parent directories exist, neither file exists yet.
@@ -265,7 +265,7 @@ python ../scripts/run_in_blender.py --blend prop.blend --tool mesh_stats -- --ob
 | `console` | 30,000 | 80,000 | 4 | 4096 | 250 |
 | `pc` | 50,000 | 150,000 | 6 | 4096 | 300 |
 
-Options: `--objects A B` (default: selected meshes, else all mesh objects in the active view layer), `--budget NAME` (optional), `--include-extras` (count LOD1+ and collision meshes too). There is no `--save` flag (`add_common(..., save=False)`). Tool defaults are planning guidance, not hard engine limits — for Roblox distinguish MeshPart, accessory, and R15 body limits.
+Options: `--objects A B` (default: selected meshes, else visible mesh objects in the active view layer), `--budget NAME` (optional), `--include-extras` (count LOD1+ and collision meshes too). There is no `--save` flag (`add_common(..., save=False)`). Tool defaults are planning guidance, not hard engine limits — for Roblox distinguish MeshPart, accessory, and R15 body limits.
 
 - Role by name: `_LOD1`+ (case-insensitive) → `lod`; `^(UCX|UBX|UCP|USP)_` or `[-_](colonly|convcolonly|collision|collider)` suffix → `collision`; else `render`. By default `lod`/`collision` are listed with `counted: false` and excluded from totals, draw calls, materials, textures, and bones; their triangles appear in `excluded_tris`. If every requested object is a LOD/collision mesh, all are counted with a note.
 - `kind` is `character` when any counted mesh has an Armature modifier with an object, else `prop`; the triangle limit picks `char_tris` or `prop_tris`, and `bones` is the max bone count across counted armatures.
@@ -284,7 +284,7 @@ python ../scripts/run_in_blender.py --blend lods.blend --tool mesh_stats -- --ob
 
 | Flag | Default | Behavior |
 |---|---|---|
-| `--objects` | selected meshes, else all mesh objects in the active view layer | Source objects; rejects meshes named `_LOD1`+ (use the original or LOD0 as source) and duplicate bases |
+| `--objects` | selected meshes, else visible mesh objects in the active view layer | Source objects; rejects meshes named `_LOD1`+ (use the original or LOD0 as source) and duplicate bases |
 | `--mode` | `collapse` | `collapse` (organic/scans, uses `--ratios`), `planar` (hard-surface dissolve, uses `--angles`), `unsubdiv` (removes N subdivision levels; regular subdivided grids only) |
 | `--ratios` | `0.5 0.25 0.125` | Collapse ratios in `(0, 1]`, one LOD per ratio; also sets the planar level count when `--angles` is omitted |
 | `--angles` | `5 10 20` (for 3 levels; doubles up to 60) | Planar mode only: dissolve angle in degrees per LOD, values in `[0, 180]` |
@@ -298,7 +298,7 @@ Behavior and constraints:
 
 - Existing LODs are replaced only when the tool owns them (`make_lods` tag), they have no children, they are used in exactly one scene, and they are in the current scene. An existing `<base>_LOD0` is never overwritten (it must be the source itself). Any other collision raises — rename the conflicting user mesh or choose another base name.
 - Copies are evaluated static snapshots: modifiers are applied into the copy before Decimate; `collapse` uses triangulated collapse, `planar` uses `DISSOLVE` with `SEAM`, `SHARP`, `MATERIAL`, `UV` delimiters (may produce n-gons), `unsubdiv` uses `UNSUBDIV`.
-- LOD1+ are hidden in viewport and render. List them explicitly with `export_asset --objects` (it reveals hidden members temporarily); use `mesh_stats --include-extras` or pass the LODs explicitly to measure them.
+- LOD1+ are hidden in viewport and render. List them explicitly with `export_asset --objects` (it reveals hidden members temporarily); use `mesh_stats --include-extras` — or request only LOD/collision meshes — for LOD triangles to enter `total_tris` and budget checks (LODs named alongside render meshes stay `counted: false`).
 - A LOD whose triangle count did not drop is kept and reported in `warnings`. `screen_size_hint` maps `LOD1` → 0.5, `LOD2` → 0.25, `LOD3` → 0.125.
 - For characters, keep bind pose, vertex groups, armature, and morph targets in a separate skeletal LOD workflow — these copies are not skinned.
 - Inspect each level with `review_shots` or the target engine at its planned screen size; watch silhouette, pivot, highlight, and texture-alignment pops; rerun `qa_check` and compare counts with the baseline. Do not ship LODs to Roblox (`RenderFidelity=Automatic`), Nanite assets, or Godot (auto-generated LODs).
@@ -381,7 +381,7 @@ python ../scripts/run_in_blender.py --blend rig.blend --tool check_export --requ
 - **glTF material looks flat or grey after export** — procedural shaders and non-Principled setups do not export → bake to image textures feeding Principled BSDF first, confirm textures are packed/exported, and make sure normal maps use the right green-channel convention for the target.
 - **Web model renders nothing or fails in the runtime** — meshopt/Draco/WebP/KTX2 decoders are missing in the loader → try preset `gltf` to isolate, add `MeshoptDecoder`/`DRACOLoader`/`KTX2Loader` and WebP/KTX2 support to the runtime, and validate with the Khronos glTF Validator; use `export_image_add_compressed_images`/`export_compressed_images_type`/`export_compressed_images_fallback` for KTX2.
 - **`export_asset` warning about unapplied scale or an object not exported** — mesh scale is not 1, or the object is outside the active view layer (excluded collection/other scene) → bake scale into mesh data (`Matrix.Diagonal` transform, see [core-workflow-guide.md](core-workflow-guide.md)) and move objects into a collection that is enabled in the active view layer.
-- **`--batch` puts every prop at the origin or collides filenames** — batch temporarily moves each root to the origin and names files from root names → use one combined export for world-arranged scenes, or rename roots so output names are unique; check world pivots after import with `--center`.
+- **`--batch` puts every prop at the origin or collides filenames** — batch temporarily moves each root to the origin and names files from root names → use one combined export for world-arranged scenes, or rename roots so output names are unique; check the world bounding-box center after import with `--center`.
 - **`check_export` fails with "replaces the scene" / `bpy.app.background` error** — it was called in the live GUI/MCP session → always run it through `run_in_blender.py --tool check_export` (or `blender -b`), never inside the interactive Blender MCP bridge.
 - **Rest-pose check passes but deformation is wrong; `--track-vertices` fails at frame 1** — swapped weights, offset keys/root transforms, or coincident/split vertices break one-to-one tracking → compare sampled poses (`--frames`) with `--position-tol`, check `fps`/`clip_ranges`, inspect the worst frame, and fall back to the bidirectional per-frame check for coincident rest vertices.
 - **`--source-objects` comparison fails on a LOD or merged export** — the tool compares exact source tris/skinned/morphs; an optimized LOD no longer matches → compare against a specification instead (`--dimensions`, `--center`, `--max-tris`, `--max-materials`) and pass skinned mesh names, not the armature name.
