@@ -46,6 +46,14 @@ Audits a skill directory's `SKILL.md` and supporting files for conflicts, redund
 npx skills add k-joel/agentic-coding --skill audit-skill
 ```
 
+### blender-uber-guide
+
+Complete Blender 5.3+ reference guide for the official Blender Lab MCP. A lean router loads only the on-demand workflow guides a task needs — 28 references covering modeling, sculpting, materials, lighting, rendering, rigging, animation, export, and more — starting with an MCP setup and preflight guide when the connection is unverified.
+
+```bash
+npx skills add k-joel/agentic-coding --skill blender-uber-guide
+```
+
 ### build-plan
 
 Executes an approved implementation plan from `.agents/plans/` or a named path in one focused session. Implements the plan as written, writes and runs required tests, reviews the full diff, and runs verification while leaving changes uncommitted.
