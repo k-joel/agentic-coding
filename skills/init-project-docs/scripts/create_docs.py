@@ -6,9 +6,9 @@
 # MAINTENANCE GUIDE comment + "---"). New files also receive that doc's empty-state
 # scaffold, so a fresh file is valid per its own guide immediately. Refreshing an
 # existing file replaces only the boilerplate header and keeps the rest. The
-# AGENTS.md Project Docs entries are the canonical entries for each doc. Docs are
-# written under ./docs relative to the current working directory (run from the
-# project root).
+# AGENTS.md Project Docs entries are the canonical entries for each doc, grouped under the
+# "Auto Update" and "Manual Update" subsections. Docs are written under ./docs relative to the
+# current working directory (run from the project root).
 
 import argparse
 import sys
@@ -988,17 +988,26 @@ SCAFFOLDS = {
 
 AGENTS_HEADING = "## Project Docs"
 AGENTS_INTRO = "Read the relevant doc before planning or reporting work:"
+AGENTS_AUTO_HEADING = "### Auto Update"
+AGENTS_AUTO_SUBTEXT = (
+    "These docs should be updated automatically according to the requirements of each doc."
+)
+AGENTS_MANUAL_HEADING = "### Manual Update"
+AGENTS_MANUAL_SUBTEXT = (
+    "These docs are manually updated by the user; do not modify them unless instructed to do so."
+)
+AGENTS_MANUAL_DEFAULT = "- None"
 AGENTS_ENTRIES = {
-    "arch": "- [docs/ARCH.md](docs/ARCH.md) — the live architecture overview (topology, data flow, domain/data model, component design, testing). **Important:** update it whenever the project's structure, runtime topology, interfaces, schema, or behaviour changes; when the document and the code disagree, the code wins.",
-    "decisions": '- [docs/DECISIONS.md](docs/DECISIONS.md) — architecture decision records (ADRs) in compressed form: the "why" behind structural, architectural, and dependency choices. **Read the relevant entry before changing behaviour that looks unusual, and add an entry for every new architectural decision.**',
-    "glossary": "- [docs/GLOSSARY.md](docs/GLOSSARY.md) — canonical domain terms; use its vocabulary in code, docs, and summaries.",
-    "issues": "- [docs/ISSUES.md](docs/ISSUES.md) — the ongoing issue tracker. **Add every issue, bug or defect flagged during an LLM session here — even if it is only mentioned in passing in the summary — and delete the entry once it is fixed.**",
-    "notes": "- [docs/NOTES.md](docs/NOTES.md) — gotchas, watch-outs and oddities. **Add anything a future session needs to know that is not an open issue here.**",
-    "runbook": "- [docs/RUNBOOK.md](docs/RUNBOOK.md) — numbered operator procedures. **Review it each session and update any procedures affected by the work.**",
-    "tech-debt": "- [docs/TECH_DEBT.md](docs/TECH_DEBT.md) — architectural debt and code smells. **Add every structural anti-pattern, code duplication, or AI-induced code smell spotted during a session here, and delete the entry once refactored.**",
-    "tools": "- [docs/TOOLS.md](docs/TOOLS.md) — the inventory of development scripts in [tools/](tools/). **Check it before writing any new tool, and update it whenever a tool is created or modified.**",
+    "arch": "- [docs/ARCH.md](docs/ARCH.md) — the live architecture overview (topology, data flow, domain/data model, component design, testing). **Update requirement:** update it whenever the project's structure, runtime topology, interfaces, schema, or behaviour changes; when the document and the code disagree, the code wins.",
+    "decisions": '- [docs/DECISIONS.md](docs/DECISIONS.md) — architecture decision records (ADRs) in compressed form: the "why" behind structural, architectural, and dependency choices. **Update requirement:** read the relevant entry before changing behaviour that looks unusual, and add an entry for every new architectural decision.',
+    "glossary": "- [docs/GLOSSARY.md](docs/GLOSSARY.md) — canonical domain terms. **Update requirement:** use its vocabulary in code, docs, and summaries, and add or update entries whenever a project-specific concept, tool, or name is introduced, renamed, or retired.",
+    "issues": "- [docs/ISSUES.md](docs/ISSUES.md) — the ongoing issue tracker. **Update requirement:** add every issue, bug or defect flagged during an LLM session here — even if it is only mentioned in passing in the summary — and delete the entry once it is fixed.",
+    "notes": "- [docs/NOTES.md](docs/NOTES.md) — gotchas, watch-outs and oddities. **Update requirement:** add anything a future session needs to know that is not an open issue here, and update or delete notes when the behavior or component they describe changes.",
+    "runbook": "- [docs/RUNBOOK.md](docs/RUNBOOK.md) — numbered operator procedures. **Update requirement:** review it each session and update any procedures affected by the work.",
+    "tech-debt": "- [docs/TECH_DEBT.md](docs/TECH_DEBT.md) — architectural debt and code smells. **Update requirement:** add every structural anti-pattern, code duplication, or AI-induced code smell spotted during a session here, and delete the entry once refactored.",
+    "tools": "- [docs/TOOLS.md](docs/TOOLS.md) — the inventory of development scripts in [tools/](tools/). **Update requirement:** check it before writing any new tool, and update it whenever a tool is created or modified.",
 }
-AGENTS_SKELETON_HEAD = r"""# AGENTS.md
+AGENTS_SKELETON_HEAD = r"""# {name}
 
 ## Project Overview
 
@@ -1033,8 +1042,9 @@ def build_parser():
             "headers, and register them in AGENTS.md. Use --<name> with no value to "
             "create a new doc; pass N (the last line of the old header, its --- "
             "separator) to replace the first N lines of an existing doc. --agents "
-            "replaces AGENTS.md lines BEGIN:END with the Project Docs section while "
-            "preserving entries for unflagged docs; -1 creates a skeleton AGENTS.md."
+            "replaces the agent instruction file's lines BEGIN:END with the Project Docs "
+            "section while preserving entries for unflagged docs; -1 creates a skeleton file. "
+            "--agents-file PATH targets another file instead of AGENTS.md."
         ),
     )
     parser.add_argument(
@@ -1044,8 +1054,15 @@ def build_parser():
         "--agents",
         metavar="BEGIN:END",
         default=_ABSENT,
-        help="replace AGENTS.md lines BEGIN:END with the Project Docs section "
-        "(BEGIN:BEGIN-1 inserts without replacing), or -1 to create a skeleton AGENTS.md",
+        help="replace the agent instruction file's lines BEGIN:END with the Project Docs "
+        "section (BEGIN:BEGIN-1 inserts without replacing), or -1 to create a skeleton file",
+    )
+    parser.add_argument(
+        "--agents-file",
+        metavar="PATH",
+        default=None,
+        type=Path,
+        help="agent instruction file to update instead of AGENTS.md (requires --agents)",
     )
     for flag, filename, _header in DOCS:
         parser.add_argument(
@@ -1070,7 +1087,13 @@ def _encode(text, eol):
 
 
 def _compose(header, rest, eol):
-    text = header if rest is None else header + "\n".join(rest) + "\n"
+    if rest is None:
+        text = header
+    else:
+        if header.endswith("\n\n"):
+            while rest and not rest[0].strip():
+                rest = rest[1:]
+        text = header if not rest else header + "\n".join(rest) + "\n"
     return _encode(text, eol)
 
 
@@ -1084,22 +1107,80 @@ def _looks_like_header(prefix_lines):
     )
 
 
-def _agents_block_lines(flagset, preserved=None, extra=()):
+def _heading(line):
+    stripped = line.strip()
+    if not stripped.startswith("#"):
+        return None, None
+    level = len(stripped) - len(stripped.lstrip("#"))
+    if level > 6 or (len(stripped) > level and not stripped[level].isspace()):
+        return None, None
+    return level, stripped[level:].strip()
+
+
+def _find_subsection(lines, title):
+    start = None
+    for index, line in enumerate(lines):
+        level, text = _heading(line)
+        if level is None:
+            continue
+        if start is None:
+            if level == 3 and text.casefold() == title.casefold():
+                start = index
+            continue
+        if level <= 3:
+            return start, index
+    if start is not None:
+        return start, len(lines)
+    return None
+
+
+def _agents_block_lines(flagset, preserved=None, extra=(), manual=None):
     preserved = preserved or {}
-    lines = [AGENTS_HEADING, "", AGENTS_INTRO]
+    entries = []
     for flag, _filename, _header in DOCS:
         if flag in flagset:
-            lines.append(AGENTS_ENTRIES[flag])
+            entries.append(AGENTS_ENTRIES[flag])
         elif flag in preserved:
-            lines.append(preserved[flag])
-    lines.extend(extra)
+            entries.append(preserved[flag])
+    entries.extend(extra)
+    lines = [
+        AGENTS_HEADING,
+        "",
+        AGENTS_INTRO,
+        "",
+        AGENTS_AUTO_HEADING,
+        "",
+        AGENTS_AUTO_SUBTEXT,
+        "",
+    ]
+    if entries:
+        lines.extend(entries)
+        lines.append("")
+    lines.extend([AGENTS_MANUAL_HEADING, ""])
+    if manual is None:
+        lines.extend([AGENTS_MANUAL_SUBTEXT, "", AGENTS_MANUAL_DEFAULT])
+    elif manual:
+        lines.extend(manual)
+    else:
+        lines.pop()
     return lines
 
 
 def _extract_agent_entries(section_lines):
+    auto_range = _find_subsection(section_lines, "Auto Update")
+    manual_range = _find_subsection(section_lines, "Manual Update")
+    if auto_range is not None:
+        source = section_lines[auto_range[0] + 1 : auto_range[1]]
+    else:
+        excluded = set()
+        if manual_range is not None:
+            excluded = set(range(manual_range[0], manual_range[1]))
+        source = [
+            line for index, line in enumerate(section_lines) if index not in excluded
+        ]
     preserved = {}
     extra = []
-    for line in section_lines:
+    for line in source:
         if not line.lstrip().startswith("- "):
             continue
         for flag, filename, _header in DOCS:
@@ -1108,15 +1189,23 @@ def _extract_agent_entries(section_lines):
                 break
         else:
             extra.append(line)
-    return preserved, extra
+    manual = None
+    if manual_range is not None:
+        manual = list(section_lines[manual_range[0] + 1 : manual_range[1]])
+        while manual and not manual[0].strip():
+            manual.pop(0)
+        while manual and not manual[-1].strip():
+            manual.pop()
+    return preserved, extra, manual
 
 
-def _plan_agents(value, selected):
+def _plan_agents(value, selected, agents_file=AGENTS_FILE):
     flagset = {flag for flag, _filename, _header, _n in selected}
+    target = agents_file.as_posix()
     if value == "-1":
-        if AGENTS_FILE.exists():
+        if agents_file.exists():
             print(
-                "error: AGENTS.md already exists; pass --agents BEGIN:END to update it",
+                f"error: {target} already exists; pass --agents BEGIN:END to update it",
                 file=sys.stderr,
             )
             return None, 1
@@ -1126,39 +1215,40 @@ def _plan_agents(value, selected):
                 file=sys.stderr,
             )
         block = _agents_block_lines(flagset)
-        text = AGENTS_SKELETON_HEAD + "\n".join(block) + "\n\n" + AGENTS_SKELETON_TAIL
-        return (AGENTS_FILE, _encode(text, "\n"), "created AGENTS.md"), 0
+        head = AGENTS_SKELETON_HEAD.format(name=agents_file.name)
+        text = head + "\n".join(block) + "\n\n" + AGENTS_SKELETON_TAIL
+        return (agents_file, _encode(text, "\n"), f"created {target}"), 0
     begin_s, sep, end_s = value.partition(":")
     if not sep or not begin_s.isdigit() or not end_s.isdigit():
         print(f"error: --agents expects BEGIN:END or -1, got: {value}", file=sys.stderr)
         return None, 1
     begin, end = int(begin_s), int(end_s)
-    if not AGENTS_FILE.exists():
+    if not agents_file.exists():
         print(
-            "error: AGENTS.md not found; pass --agents -1 to create it", file=sys.stderr
+            f"error: {target} not found; pass --agents -1 to create it", file=sys.stderr
         )
         return None, 1
     try:
-        raw = AGENTS_FILE.read_bytes().decode("utf-8")
+        raw = agents_file.read_bytes().decode("utf-8")
     except UnicodeDecodeError:
-        print("error: AGENTS.md is not valid UTF-8", file=sys.stderr)
+        print(f"error: {target} is not valid UTF-8", file=sys.stderr)
         return None, 1
     eol = "\r\n" if "\r\n" in raw else "\n"
     lines = raw.splitlines()
     if begin < 1 or begin > len(lines) + 1 or end < begin - 1 or end > len(lines):
         print(
-            f"error: --agents {value} is out of range: AGENTS.md has {len(lines)} lines",
+            f"error: --agents {value} is out of range: {target} has {len(lines)} lines",
             file=sys.stderr,
         )
         return None, 1
     existing_section = lines[begin - 1 : end] if end >= begin else []
-    preserved, extra = _extract_agent_entries(existing_section)
+    preserved, extra, manual = _extract_agent_entries(existing_section)
     if not flagset and not preserved and not extra:
         print(
             "note: no document flags given; the Project Docs section will list no entries",
             file=sys.stderr,
         )
-    block = _agents_block_lines(flagset, preserved, extra)
+    block = _agents_block_lines(flagset, preserved, extra, manual)
     out = lines[: begin - 1]
     if out and out[-1] != "":
         out.append("")
@@ -1168,15 +1258,17 @@ def _plan_agents(value, selected):
         out.append("")
     out += after
     if end == begin - 1:
-        message = f"updated AGENTS.md (inserted before line {begin})"
+        message = f"updated {target} (inserted before line {begin})"
     else:
-        message = f"updated AGENTS.md (replaced lines {begin}:{end})"
-    return (AGENTS_FILE, _encode("\n".join(out) + "\n", eol), message), 0
+        message = f"updated {target} (replaced lines {begin}:{end})"
+    return (agents_file, _encode("\n".join(out) + "\n", eol), message), 0
 
 
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
+    agents_file_arg = args.agents_file
+    agents_file = agents_file_arg if agents_file_arg is not None else AGENTS_FILE
     doc_args = [
         (flag, filename, header, getattr(args, flag.replace("-", "_")))
         for flag, filename, header in DOCS
@@ -1185,14 +1277,19 @@ def main(argv=None):
     agents_value = args.agents
 
     if args.list:
-        if selected or agents_value is not _ABSENT:
-            parser.error("--list cannot be combined with document flags or --agents")
+        if selected or agents_value is not _ABSENT or agents_file_arg is not None:
+            parser.error(
+                "--list cannot be combined with document flags, --agents, or --agents-file"
+            )
         for _flag, filename, _header, _n in doc_args:
             path = DOCS_DIR / filename
             if path.is_file():
                 count = len(path.read_bytes().decode("utf-8").splitlines())
                 print(f"{path.as_posix()} ({count} lines)")
         return 0
+
+    if agents_file_arg is not None and agents_value is _ABSENT:
+        parser.error("--agents-file requires --agents")
 
     if not selected and agents_value is _ABSENT:
         parser.error(
@@ -1246,7 +1343,7 @@ def main(argv=None):
         plan.append((path, data, f"updated {path.as_posix()} (replaced {n} lines)"))
 
     if agents_value is not _ABSENT:
-        agents_plan, agents_errors = _plan_agents(agents_value, selected)
+        agents_plan, agents_errors = _plan_agents(agents_value, selected, agents_file)
         errors += agents_errors
         if agents_plan is not None:
             plan.append(agents_plan)
