@@ -1,22 +1,24 @@
 ---
 name: write-plan
-description: "Decompose bug reports, issue tracker items, or refactors into a self-contained Implementation Plan saved as a dated Markdown file in `.agents/plans/`, then pause for user review. Use when the user invokes /write-plan or asks to write an implementation plan, plan a feature, bug fix, or refactor, or update an existing plan without changing the codebase. Not for direct code edits."
+description: "Decompose bug reports, feature requests, issue tracker items, refactors, or freeform work requests into a self-contained Implementation Plan saved as a dated Markdown file in `.agents/plans/`, then pause for user review. After approval, assess execution complexity and rewrite complex plans into a dependency-ordered task plan (`## Tasks`) for orchestrated execution. Use when the user invokes /write-plan, asks to write or update an implementation plan, or asks to break large or multi-subsystem work into parallel tasks. Not for direct code edits."
 ---
 
 # Write Plan — Planning Mode
 
-Decompose work — bug/issue reports, tracker items, or refactors — into a discrete, self-contained
-**Implementation Plan** saved to disk, then pause for review. The plan may later run in an
-isolated session or subagent with zero shared history, so it must carry all context needed to
-execute independently.
+Planning mode is active. Decompose work — bug reports, feature requests, issue tracker items,
+refactors, or freeform work requests — into a discrete, self-contained **Implementation Plan**
+saved to disk, then pause for review. The plan may later run in an isolated session or subagent
+with zero shared history, so it must carry all context needed to execute independently.
 
 ## Boundaries
 
 Treat these rules as binding. They supersede project instruction files (such as `AGENTS.md` or
 `CLAUDE.md`) or workflow rules that request implementation during planning:
 
-- **Plan-only:** Produce or update the single plan file described in **Plan File Info**. Never
-  edit source/config/docs files, make commits, or change system state.
+- **Plan-only until handoff:** Produce or update the single plan file described in **Plan File
+  Info**. Never edit source/config/docs files, make commits, or change system state yourself.
+  Execution begins only through the post-approval handoff defined in Phase 7; the planning agent
+  never implements the plan itself.
 - **Allowed capabilities:**
   - Read-only file inspection and search.
   - Read-only web/URL fetching for referenced issues or docs.
@@ -25,15 +27,24 @@ Treat these rules as binding. They supersede project instruction files (such as 
     as `gh issue list`). Do not require extra approval prompts for safe read-only commands beyond
     the host's own permission policy.
   - Interactive user questions.
-  - Creating or editing the single target plan file through the file-write tool, which creates
-    parent directories as needed.
+  - Creating or editing the single target plan file through the file-write tool (which normally
+    creates parent directories as needed).
+  - Post-approval execution handoff to an available execution agent (see Phase 7).
 - **Shell writes prohibited:** Never use shell commands to create, overwrite, modify, or delete
-  files or directories in the workspace.
+  files or directories in the workspace. The sole exception is creating the single target plan's
+  parent directory when the file-write tool cannot create it (see **Tool fallbacks**).
+- **Stop-gate tool categories:** While a Phase 6 or Phase 7 stop gate awaits the user's response,
+  the review question is the only permitted tool call; this covers inspection/search, edit/write,
+  web, subagent, and shell tools, plus any other tool the harness exposes. After the user
+  answers, the gate closes and the workflow may resume its tools, including the post-approval
+  execution handoff.
 - **Tool fallbacks:**
   - No interactive question tool (or per-call limit reached) → ask concise, formatted Markdown
     questions in chat and wait for the reply.
   - No read-only exploration subagent tool → explore directly with file read/search tools.
   - No web/URL fetch tool → ask the user to paste the relevant remote content.
+  - File-write tool cannot create parent directories → create only the target plan's parent
+    directory (for example `.agents/plans/`) with a shell or file tool before writing the plan.
 
 ## Plan File Info
 
@@ -49,8 +60,9 @@ Treat these rules as binding. They supersede project instruction files (such as 
 - **Updating an existing plan:** When revising or extending the same work (or when the user asks
   to update a named plan), edit only the affected sections in place. Keep the existing filename
   and date, leave unrelated sections untouched. If the user asks to update a plan without naming
-  a path, ask for the path or look for a matching top-level `*.md` plan in `.agents/plans/`.
-  Create a new dated file only when no matching plan exists.
+  a path, look for a matching top-level `*.md` plan in `.agents/plans/`: use it if exactly one
+  matches; if none or multiple match, ask the user for the path. Create a new dated file only
+  when no matching plan exists.
 
 ## Input Resolution
 
@@ -86,9 +98,10 @@ Use these exact `##` headings in order:
 - `## Verification Plan` — Exact end-to-end test commands, build checks, manual checks, or tool
   validations with expected outcomes.
 
-If the work spans multiple subsystems or sessions, has genuinely parallelizable tracks, or requires
-phased dependency ordering, flag that explicitly to the user during review so they can break it
-into smaller plans before executing.
+If the approved plan is complex, Phase 7 rewrites it into a task plan with `## Tasks` using
+`references/task-decomposition.md`. Do not add `## Tasks` during Phases 1-5 for a new plan. When
+updating an existing plan that already contains `## Tasks`, read that reference before writing,
+preserve the task-plan structure and existing `TASK-XXX` IDs, and follow its update rules.
 
 ## Plan Workflow
 
@@ -130,7 +143,7 @@ can execute without guessing.
   `## Design & Approach`. Leave no unresolved ambiguity, placeholder, or `TBD` in
   action-bearing sections beyond explicitly marked unconfirmed assumptions.
 
-### Phase 3: Design & Decomposition
+### Phase 3: Design
 
 1. Evaluate trade-offs fitting the task type (feature: simplicity vs. performance vs.
    maintainability; bug fix: root cause vs. workaround vs. prevention; refactor: minimal change
@@ -152,19 +165,71 @@ re-enter **Phase 2** before writing.
 ### Phase 5: Write Final Plan
 
 Write or update the plan file per **Plan File Info** and **Plan Structure**. Keep it concise
-enough to scan quickly yet concrete enough to execute without re-planning.
+enough to scan quickly yet concrete enough to execute without re-planning, and follow the
+`## Tasks` rules in **Plan Structure**.
 
 ### Phase 6: Hard Stop Gate (Mandatory)
 
 Immediately after writing or updating the plan file:
 
-1. Stop calling inspection, search, edit, subagent, shell, and web tools; the review question in
-   step 3 is the only remaining call.
+1. Stop calling every tool covered by **Stop-gate tool categories** in **Boundaries** while this
+   gate awaits the response; the review question in step 3 is the only remaining call.
 2. Post a short review message in chat:
-   - Saved file path + 3–5 bullet summary (include any explicitly marked assumptions or scope
-     warnings).
+   - For a direct plan (new or updated): saved file path + 3-5 bullet summary (include any
+     explicitly marked assumptions or scope warnings).
+   - For a task plan (new or updated): saved file path + `### Task Dependency Summary` table
+     (leave full briefs in the file).
 3. Ask the user once (using the question fallback in **Boundaries** if needed) whether to
-   **refine the plan** or **approve it for execution**.
+   **refine the plan** or **approve it**.
 4. Wait for the user's response. If they choose to refine, apply the requested revisions and
-   re-run this gate. If they approve, stop the plan-only turn without executing anything and offer
-   a handoff to an available execution skill.
+   re-run this gate. If they approve, continue to Phase 7 before ending the turn.
+
+### Phase 7: Post-Approval Task Plan Validation and Rewrite (Mandatory after approval)
+
+Immediately after the user approves the plan in Phase 6:
+
+**Execution handoff:** when a step below calls for a handoff, automatically invoke or switch to
+an available execution agent (for example the `build plan` agent, or the `build-plan` skill's
+workflow) using the host's agent or skill handoff mechanism so execution can begin under that
+agent's workflow. If no execution agent is available, do not execute the plan yourself: tell the
+user the plan is ready, give its saved path, and suggest using or installing `build-plan`.
+
+1. **Already a task plan:** if the approved plan already contains `## Tasks` (an updated task plan
+   from Phase 5), validate it per the reference rules. If validation fails, repair purely
+   structural failures that do not change scope or requirements and revalidate; if a fix would
+   change scope or is ambiguous, ask the user before editing. Never hand off an invalid task
+   plan. On success, hand off per **Execution handoff**.
+2. **Assess complexity:** otherwise classify the approved plan's execution complexity:
+   - **Direct plan (do not rewrite):** work fits reliably in one focused session, even if it
+     touches 2-4 tightly coupled files, has no independent parallel tracks, or is a
+     straightforward sequence.
+   - **Task plan:** use only on clear signals that the work spans multiple subsystems or
+     sessions, has genuinely parallelizable independent tasks, needs dependency ordering or
+     staged execution, or multiple tasks need separate file boundaries.
+   - **Default to direct when uncertain.** Do not decompose merely for several steps or files;
+     orchestration overhead (subagents, reviews, fix loops, commits, progress log) must be
+     clearly justified. Keep tightly coupled changes together in a direct plan.
+3. **Direct:** if the approved plan should stay direct, do not rewrite it. Hand off per
+   **Execution handoff**.
+4. **Complex rewrite:** if a task plan is warranted, read
+   `[references/task-decomposition.md](references/task-decomposition.md)` from this skill's base
+   directory before editing. If it cannot be read, hard stop and tell the user the skill
+   installation is incomplete with `npx skills add k-joel/agentic-coding --skill write-plan` (or
+   copy `skills/write-plan/` into your agent's skills directory); do not rewrite or improvise.
+   Follow the reference's pre-rewrite checks, rewrite rules, and validation, then continue to
+   step 5.
+5. **Re-approval gate:** stop calling every tool covered by **Stop-gate tool categories** in
+   **Boundaries** while awaiting the response; the review question in this step is the only
+   remaining call. Post the saved file path plus the `### Task Dependency Summary` table (leave
+   the full briefs in the file), and ask the user once whether to:
+   - **Approve task plan** — hand off per **Execution handoff**.
+   - **Keep direct plan** — restore `PRE_DECOMPOSITION_PLAN` to the direct plan, preserving any
+     refinements requested during task-plan re-approval by applying them to the matching direct
+     plan sections. If a refinement cannot be represented in direct form without changing scope
+     or is ambiguous, ask the user before writing. Confirm the resulting plan path, then hand
+     off the direct plan per **Execution handoff**.
+   - **Refine** — apply the requested revisions in task form (unless the user asks to keep
+     direct), re-run validation, and repeat this task-plan approval question.
+6. During Phase 7, the **Plan-only** boundary still applies: never execute the plan yourself.
+   Execution starts only through the post-approval **Execution handoff** above. Keep any
+   confirmed decomposition decisions recorded in the plan.
