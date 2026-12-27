@@ -46,16 +46,10 @@ First-party skills maintained in this repository:
   npx skills add k-joel/agentic-coding --skill blender-uber-guide
   ```
 
-- **[build-plan](skills/build-plan/)** — Executes an approved implementation plan from `.agents/plans/` or a named path in one focused session. Implements the plan as written, writes and runs required tests, reviews the full diff, and runs verification while leaving changes uncommitted.
+- **[build-plan](skills/build-plan/)** — Executes an approved implementation plan from `.agents/plans/` or a named path. Plans with a `## Tasks` section run through staged task orchestration with parallel implementer subagents, per-task spec and quality reviews, fix loops, orchestrator commits, and a resumable progress log; plans without `## Tasks` execute directly in one focused session, leaving changes uncommitted.
 
   ```bash
   npx skills add k-joel/agentic-coding --skill build-plan
-  ```
-
-- **[build-waves-plan](skills/build-waves-plan/)** — Executes an approved plan, running wave plans through parallel implementer subagents with per-wave spec and quality reviews, fix loops, coordinator commits, and a resumable ledger. Plans without waves run directly in one session.
-
-  ```bash
-  npx skills add k-joel/agentic-coding --skill build-waves-plan
   ```
 
 - **[easy-profiler-guide](skills/easy-profiler-guide/)** — End-to-end guide for integrating and instrumenting the `easy_profiler` C++ library (v2.1.0) on Windows, Linux, and macOS. Covers the `EASY_*` macros, build integration, capturing and analyzing `.prof` files, and bundled scripts that summarize and compare captures.
@@ -100,7 +94,7 @@ First-party skills maintained in this repository:
   npx skills add k-joel/agentic-coding --skill write-for-humans
   ```
 
-- **[write-plan](skills/write-plan/)** — Decomposes bug reports, issue tracker items, or refactors into a self-contained Implementation Plan saved in `.agents/plans/`. Pauses for user review without changing the codebase.
+- **[write-plan](skills/write-plan/)** — Decomposes bug reports, issue tracker items, or refactors into a self-contained Implementation Plan saved in `.agents/plans/`. Pauses for user review without changing the codebase; after acceptance, assesses complexity and rewrites complex plans into dependency-ordered task plans (`## Tasks`) for orchestrated execution.
 
   ```bash
   npx skills add k-joel/agentic-coding --skill write-plan
@@ -118,21 +112,13 @@ First-party skills maintained in this repository:
   npx skills add k-joel/agentic-coding --skill write-spec
   ```
 
-- **[write-waves-plan](skills/write-waves-plan/)** — Decomposes large or multi-subsystem work into dependency-ordered, self-contained Work Waves saved in `.agents/plans/`. Pauses for review; each wave is designed to run independently without file-level merge conflicts.
-
-  ```bash
-  npx skills add k-joel/agentic-coding --skill write-waves-plan
-  ```
-
 ## Opencode Agents
 
-The `agents/opencode/` directory contains primary OpenCode agents that mirror the skills above — the mode counterparts of the planning and execution skills, with matching permissions and workflows. Copy an agent file into your OpenCode agent configuration to use it.
+The `agents/opencode/` directory contains primary OpenCode agents that wrap the paired skills above — loading the exact skill ID first and hard stopping if it is unavailable. Copy an agent file into your OpenCode agent configuration together with its paired skill to use it.
 
 - **[ask](agents/opencode/ask.md)** — Read-only assistant that answers questions without modifying the codebase.
-- **[build plan](agents/opencode/build%20plan.md)** — Executes an approved plan directly in one focused session; hands plans with waves off to `build waves plan`.
-- **[build waves plan](agents/opencode/build%20waves%20plan.md)** — Executes approved wave plans with parallel implementer subagents, per-wave reviews, and a resumable ledger.
-- **[write plan](agents/opencode/write%20plan.md)** — Decomposes work into a self-contained Implementation Plan and pauses for review.
-- **[write waves plan](agents/opencode/write%20waves%20plan.md)** — Decomposes large work into dependency-ordered Work Waves and pauses for review.
+- **[build plan](agents/opencode/build%20plan.md)** — Thin wrapper for the `build-plan` skill: executes approved plans directly or runs staged task orchestration for plans with `## Tasks`.
+- **[write plan](agents/opencode/write%20plan.md)** — Thin wrapper for the `write-plan` skill: creates or updates Implementation Plans and handles post-accept task decomposition.
 
 ## Using a skill
 
