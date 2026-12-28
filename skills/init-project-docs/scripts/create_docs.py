@@ -90,7 +90,7 @@ STRUCTURE & FORMATTING
   13. Maintaining this document
 - Tables: Use compact Markdown tables for inventories, configs, and schemas.
 - Diagrams: Use fenced ASCII diagrams with Unicode arrows (`→`, `──►`, `▼`).
-  Never use `-->` inside HTML comments or diagrams that could break parsers.
+  Never use --&gt; inside HTML comments or diagrams that could break parsers.
 - Code blocks: Always specify a language tag (`sql`, `json`, `bash`, `text`).
 
 QUALITY & STYLE RULES
