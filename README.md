@@ -94,7 +94,7 @@ First-party skills maintained in this repository:
   npx skills add k-joel/agentic-coding --skill write-for-humans
   ```
 
-- **[write-plan](skills/write-plan/)** — Decomposes bug reports, issue tracker items, or refactors into a self-contained Implementation Plan saved in `.agents/plans/`. Pauses for user review without changing the codebase; after acceptance, assesses complexity and rewrites complex plans into dependency-ordered task plans (`## Tasks`) for orchestrated execution.
+- **[write-plan](skills/write-plan/)** — Decomposes bug reports, issue tracker items, or refactors into a self-contained Implementation Plan saved in `.agents/plans/`. Pauses for user review without changing the codebase; after acceptance, assesses complexity, rewrites complex plans into dependency-ordered task plans (`## Tasks`) for orchestrated execution, and stops with instructions for starting execution in build-plan mode. Never executes the plan in the write-plan session.
 
   ```bash
   npx skills add k-joel/agentic-coding --skill write-plan

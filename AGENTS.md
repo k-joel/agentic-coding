@@ -16,14 +16,14 @@ This repository is a curated collection of self-contained Agent Skills (`skills/
 - [qt-coding-guide](skills/qt-coding-guide/SKILL.md) - Modern Qt 6 and QML development guide for Windows with Visual Studio and MSBuild, covering strict MVVM separation, C++/QML integration, layouts and performance, and `qmllint`, `qmlcachegen`, `qmltyperegistrar`, `moc`, and `windeployqt`.
 - [write-changelog](skills/write-changelog/SKILL.md) - Creates or updates a concise, user-facing `CHANGELOG.md` following Keep a Changelog 2.0.0, initializing a new changelog or appending user-relevant entries under Unreleased while preserving existing release history.
 - [write-for-humans](skills/write-for-humans/SKILL.md) - Edits a target text to remove AI writing tells and hollow content while keeping its facts, voice, and protected content, across blog posts, emails, documentation, and other prose.
-- [write-plan](skills/write-plan/SKILL.md) - Decomposes bug reports, issue tracker items, or refactors into a self-contained Implementation Plan saved in `.agents/plans/`, pauses for user review, then assesses accepted-plan complexity and rewrites complex plans into dependency-ordered task plans (`## Tasks`) without changing the codebase.
+- [write-plan](skills/write-plan/SKILL.md) - Decomposes bug reports, issue tracker items, or refactors into a self-contained Implementation Plan saved in `.agents/plans/`, pauses for user review, then assesses accepted-plan complexity and rewrites complex plans into dependency-ordered task plans (`## Tasks`) without changing the codebase; stops with instructions for starting execution in build-plan mode.
 - [write-readme](skills/write-readme/SKILL.md) - Creates or updates a concise, user-facing `README.md` that takes a new reader from "What is this?" to a working first result, detecting create, update, or review mode and verifying commands, links, claims, and rendering.
 - [write-spec](skills/write-spec/SKILL.md) - Interactive spec-grilling workflow that interviews the user in decision-tree rounds, writes or updates the canonical project spec (`docs/SPEC.md`) and a dated local snapshot under `.agents/specs/` before code is written.
 
 ## Agents
 - [ask](agents/opencode/ask.md) - Read-only assistant that answers questions without modifying the codebase.
 - [build plan](agents/opencode/build%20plan.md) - Thin wrapper for the build-plan skill: executes approved plans directly or runs staged task orchestration for plans with `## Tasks`; hard stops if the skill is unavailable.
-- [write plan](agents/opencode/write%20plan.md) - Thin wrapper for the write-plan skill: creates or updates Implementation Plans and handles post-accept task decomposition; hard stops if the skill is unavailable.
+- [write plan](agents/opencode/write%20plan.md) - Thin wrapper for the write-plan skill: creates or updates Implementation Plans, handles post-accept task decomposition, then stops with instructions to start execution in build-plan mode; hard stops if the skill is unavailable.
 
 ## OpenCode Documentation References
 Reference these docs whenever OpenCode tools and permissions are being configured, reviewed, or updated:
