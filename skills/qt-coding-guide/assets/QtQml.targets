@@ -22,10 +22,13 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <!-- Resolve the Qt bin directory from the first available Qt property. -->
-    <QmlToolDir Condition="'$(QmlToolDir)' == '' and '$(QtDir)' != ''">$(QtDir)\bin</QmlToolDir>
-    <QmlToolDir Condition="'$(QmlToolDir)' == '' and '$(QTDIR)' != ''">$(QTDIR)\bin</QmlToolDir>
-    <QmlToolDir Condition="'$(QmlToolDir)' == '' and '$(QtInstallDir)' != ''">$(QtInstallDir)\bin</QmlToolDir>
+    <!-- Resolve the Qt root from the first available Qt property, then derive
+         tool, include, and QML import paths from it. QmlQtRootDir and
+         QmlToolDir can be set explicitly to override. -->
+    <QmlQtRootDir Condition="'$(QmlQtRootDir)' == '' and '$(QtDir)' != ''">$(QtDir)</QmlQtRootDir>
+    <QmlQtRootDir Condition="'$(QmlQtRootDir)' == '' and '$(QTDIR)' != ''">$(QTDIR)</QmlQtRootDir>
+    <QmlQtRootDir Condition="'$(QmlQtRootDir)' == '' and '$(QtInstallDir)' != ''">$(QtInstallDir)</QmlQtRootDir>
+    <QmlToolDir Condition="'$(QmlToolDir)' == '' and '$(QmlQtRootDir)' != ''">$(QmlQtRootDir)\bin</QmlToolDir>
 
     <!-- Adjust these project-specific settings for your module. -->
     <QmlModuleUri Condition="'$(QmlModuleUri)' == ''">MyProject.Module</QmlModuleUri>
@@ -40,7 +43,7 @@
     <QmlLoaderResponseFile>$(QmlCacheRootDir)\qml_loader_file_list.rsp</QmlLoaderResponseFile>
 
     <!-- Root Qt include directory for module-prefixed generated includes. -->
-    <QmlQtIncludeDir Condition="'$(QmlQtIncludeDir)' == '' and '$(QtDir)' != ''">$(QtDir)\include</QmlQtIncludeDir>
+    <QmlQtIncludeDir Condition="'$(QmlQtIncludeDir)' == '' and '$(QmlQtRootDir)' != ''">$(QmlQtRootDir)\include</QmlQtIncludeDir>
   </PropertyGroup>
 
   <ItemGroup>
@@ -56,7 +59,7 @@
     <ItemGroup>
       <_QmlDocument Update="@(_QmlDocument)">
         <QmlResourcePath>/qt/qml/$(QmlModuleUri)/%(RecursiveDir)%(Filename).qml</QmlResourcePath>
-        <QmlCacheCpp>$(QmlCacheRootDir)\%(Filename)_qml.cpp</QmlCacheCpp>
+        <QmlCacheCpp>$(QmlCacheRootDir)\%(RecursiveDir)%(Filename)_qml.cpp</QmlCacheCpp>
       </_QmlDocument>
     </ItemGroup>
     <ItemGroup>
@@ -87,24 +90,28 @@
   </Target>
 
   <Target Name="QmlCacheGen"
-          DependsOnTargets="QmlPrepareItems"
+          DependsOnTargets="QmlPrepareItems;QmlTypeInfo"
           Condition="'$(QmlEnabled)' == 'true' and '$(QmlAotEnabled)' == 'true' and '$(DesignTimeBuild)' != 'true'"
-          Inputs="@(_QmlDocument);$(QmlToolDir)\qmlcachegen.exe"
-          Outputs="@(_QmlDocument->'$(QmlCacheRootDir)\%(Filename)_qml.cpp')">
-    <MakeDir Directories="$(QmlCacheRootDir)" />
-    <Exec Command="&quot;$(QmlToolDir)\qmlcachegen.exe&quot; --bare --resource-path &quot;%(_QmlDocument.QmlResourcePath)&quot; -I &quot;$(QmlTypesRootDir)&quot; -I &quot;$(QtDir)\qml&quot; -i &quot;$(QmlModuleQmldir)&quot; --resource &quot;$(QmlResourceFile)&quot; --dump-aot-stats &quot;--module-id=$(QmlModuleUri)($(ProjectName))&quot; -o &quot;%(_QmlDocument.QmlCacheCpp)&quot; &quot;%(_QmlDocument.FullPath)&quot;" />
+          Inputs="@(_QmlDocument);@(QmlModelHeader);$(QmlModuleQmldir);$(QmlResourceFile);$(QmlToolDir)\qmlcachegen.exe"
+          Outputs="@(_QmlDocument->'$(QmlCacheRootDir)\%(RecursiveDir)%(Filename)_qml.cpp')">
+    <MakeDir Directories="$(QmlCacheRootDir);@(_QmlDocument->'$(QmlCacheRootDir)\%(RecursiveDir)')" />
+    <Exec Command="&quot;$(QmlToolDir)\qmlcachegen.exe&quot; --bare --resource-path &quot;%(_QmlDocument.QmlResourcePath)&quot; -I &quot;$(QmlTypesRootDir)&quot; -I &quot;$(QmlQtRootDir)\qml&quot; -i &quot;$(QmlModuleQmldir)&quot; --resource &quot;$(QmlResourceFile)&quot; --dump-aot-stats &quot;--module-id=$(QmlModuleUri)($(ProjectName))&quot; -o &quot;%(_QmlDocument.QmlCacheCpp)&quot; &quot;%(_QmlDocument.FullPath)&quot;" />
   </Target>
 
   <Target Name="QmlCacheLoader"
           DependsOnTargets="QmlPrepareItems;QmlCacheGen"
-          Condition="'$(QmlEnabled)' == 'true' and '$(QmlAotEnabled)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+          Condition="'$(QmlEnabled)' == 'true' and '$(QmlAotEnabled)' == 'true' and '$(DesignTimeBuild)' != 'true'"
+          Inputs="@(_QmlDocument);$(QmlModuleQmldir);$(QmlResourceFile);$(QmlToolDir)\qmlcachegen.exe"
+          Outputs="$(QmlCacheRootDir)\qmlcache_loader.cpp;$(QmlLoaderResponseFile)">
+    <Error Condition="$(QmlLoaderResponseFile.Contains(' '))"
+           Text="QmlLoaderResponseFile contains a space ('$(QmlLoaderResponseFile)'). qmlcachegen's @response-file argument cannot be quoted, so move the output directory to a path without spaces (for example, set QmlCacheRootDir)." />
     <!-- Response entries are qrc resource paths, matching the engine lookups. -->
     <ItemGroup>
       <_QmlLoaderLine Include="--resource" />
       <_QmlLoaderLine Include="$(QmlResourceFile)" />
       <_QmlLoaderLine Include="@(_QmlDocument->'%(QmlResourcePath)')" />
     </ItemGroup>
-    <WriteLinesToFile File="$(QmlLoaderResponseFile)" Lines="@(_QmlLoaderLine)" Overwrite="true" />
+    <WriteLinesToFile File="$(QmlLoaderResponseFile)" Lines="@(_QmlLoaderLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
     <!-- The response file is passed to qmlcachegen as @path, unquoted; its path cannot contain spaces. -->
     <Exec Command="&quot;$(QmlToolDir)\qmlcachegen.exe&quot; --resource-name qmlcache_$(ProjectName) -o &quot;$(QmlCacheRootDir)\qmlcache_loader.cpp&quot; @$(QmlLoaderResponseFile)" />
   </Target>
@@ -114,7 +121,7 @@
           DependsOnTargets="QmlPrepareItems;QmlCacheGen;QmlCacheLoader"
           Condition="'$(QmlEnabled)' == 'true' and '$(QmlAotEnabled)' == 'true' and '$(DesignTimeBuild)' != 'true'">
     <ItemGroup>
-      <_QmlGeneratedCpp Include="@(_QmlDocument->'$(QmlCacheRootDir)\%(Filename)_qml.cpp')" />
+      <_QmlGeneratedCpp Include="@(_QmlDocument->'$(QmlCacheRootDir)\%(RecursiveDir)%(Filename)_qml.cpp')" />
       <_QmlGeneratedCpp Include="$(QmlCacheRootDir)\qmlcache_loader.cpp" />
     </ItemGroup>
     <ItemGroup>
@@ -127,6 +134,7 @@
   </Target>
 
   <Target Name="QmlToolingInfo">
+    <Message Importance="high" Text="QmlQtRootDir = $(QmlQtRootDir)" />
     <Message Importance="high" Text="QmlToolDir = $(QmlToolDir)" />
     <Message Importance="high" Text="QmlModuleUri = $(QmlModuleUri)" />
     <Message Importance="high" Text="QmlResourceFile = $(QmlResourceFile)" />
@@ -135,5 +143,7 @@
     <Message Importance="high" Text="QmlAotEnabled = $(QmlAotEnabled)" />
     <Message Importance="high" Text="Missing tool: $(QmlToolDir)\qmllint.exe" Condition="!Exists('$(QmlToolDir)\qmllint.exe')" />
     <Message Importance="high" Text="Missing tool: $(QmlToolDir)\qmlcachegen.exe" Condition="!Exists('$(QmlToolDir)\qmlcachegen.exe')" />
+    <Message Importance="high" Text="Missing tool: $(QmlToolDir)\qmltyperegistrar.exe" Condition="!Exists('$(QmlToolDir)\qmltyperegistrar.exe')" />
+    <Message Importance="high" Text="Missing tool: $(QmlToolDir)\moc.exe" Condition="!Exists('$(QmlToolDir)\moc.exe')" />
   </Target>
 </Project>

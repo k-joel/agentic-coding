@@ -14,7 +14,7 @@ A distilled, comprehensive guide for developing modern, high-performance Qt 6 an
 - **C++ owns all business logic**: Algorithms, data validation, domain state, file I/O, networking, and worker threads belong in C++ classes.
 - **No business logic in JavaScript**: Inline JavaScript in QML cannot be unit-tested with C++ harnesses (`QTest`/`GoogleTest`), slows the V4 engine, breaks type analysis, and degrades maintainability.
 
-### Qt 6 Pragmas (Mandatory at Top of Documents)
+### Qt 6 Pragmas (Place Relevant Pragmas Before Imports)
 Always place relevant pragmas before imports:
 - `pragma ComponentBehavior: Bound`: Strongly binds components (e.g. delegate scopes in `ListView`), preventing expensive upward lookups and enabling static compilation.
 - `pragma ValueTypeBehavior: Addressable`: Enables direct, in-place mutation of structured value type properties.
@@ -70,7 +70,7 @@ Register C++ types in headers using native macros (requires `#include <QtQmlInte
 - `QML_NAMED_ELEMENT(Name)`: Custom QML type name.
 - `QML_VALUE_TYPE(name)`: For `Q_GADGET` value structs.
 
-### Mandatory Setter Equality Guards
+### Setter Equality Guards
 Every `Q_PROPERTY` setter must check for value changes before updating state and emitting change signals:
 ```cpp
 void setStatus(const QString& status) {
@@ -119,7 +119,7 @@ void setStatus(const QString& status) {
 - **Identifier Naming**:
   - `PascalCase` for QML files/types (`CustomButton.qml`).
   - `camelCase` for properties, IDs, signals, and functions.
-  - **CRITICAL**: **NEVER use `on` + Uppercase for property names** (e.g. `property color onPrimary`). The parser interprets this as a signal handler for `signal Primary()` and throws `Cannot assign a value to a signal`. Use `colorOnPrimary` or `textPrimary` instead.
+  - **Avoid `on` + Uppercase for property names** (e.g. `property color onPrimary`): the parser interprets this as a signal handler for `signal Primary()` and throws `Cannot assign a value to a signal`. Use `colorOnPrimary` or `textPrimary` instead.
 - **Signal Handlers in Qt 6**: Use arrow function syntax with explicit parameter names:
   ```qml
   MouseArea {
@@ -143,7 +143,7 @@ void setStatus(const QString& status) {
 
 ### The MSBuild Division of Labor
 - **Qt Visual Studio Tools** ships MSBuild rules for `moc`, `uic`, and `rcc` only.
-- **There is NO built-in QML Compiler switch** in Visual Studio Qt Project Settings. All QML tooling (`qmllint`, `qmlcachegen`, `qmltyperegistrar`) must be driven via custom MSBuild targets.
+- **No built-in QML Compiler switch**: Visual Studio Qt Project Settings has no such switch. All QML tooling (`qmllint`, `qmlcachegen`, `qmltyperegistrar`) must be driven via custom MSBuild targets.
 
 ### The Recommended Target Pipeline (`QtQml.targets`)
 Import `QtQml.targets` as the **last** item in the `.vcxproj`. Starter skeleton: [assets/QtQml.targets](assets/QtQml.targets) (adapt project paths/globs and complete the type-info batch per `references/qt-tooling-msbuild.md` §3.3). Set `QmlResourceFile` to the QML module's `.qrc` — either the wizard-generated module resource file or a hand-authored one in projects that declare the module manually.

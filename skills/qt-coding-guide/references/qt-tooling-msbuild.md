@@ -91,8 +91,10 @@ msbuild MyProject.UI\MyProject.UI.vcxproj /p:Configuration=Debug /p:Platform=x64
 | `$(QtBinDir)`, `$(QtIncludePath)`, `$(QtQmlIncludePath)` | *(varies / unset)* | Exist in some Qt VS Tools versions; do not assume them unconditionally |
 
 Because the QML tooling must work even when those extra properties are absent, `QtQml.targets`
-resolves its tool directory as `$(QmlToolDir)` → `$(QtDir)\bin` → `$(QTDIR)\bin` →
-`$(QtInstallDir)\bin` → a verified hard-coded fallback.
+resolves a Qt root (`$(QmlQtRootDir)` if set, else `$(QtDir)` → `$(QTDIR)` → `$(QtInstallDir)`)
+and derives the tool directory (`$(QmlToolDir)` or `<root>\bin`), the root include directory
+(`$(QmlQtIncludeDir)` or `<root>\include`), and the QML import path (`<root>\qml`) from it.
+Set `QmlQtRootDir` or `QmlToolDir` explicitly if none of those properties is populated.
 
 ### Command-line builds
 
@@ -170,7 +172,9 @@ repo) root applies to every file. Command-line options override the file — whi
 `--unqualified warning` a convenient way to see what a disabled category *would* have reported.
 
 **Project lint settings file:** `.qmllint.ini` (sample: [`assets/.qmllint.ini`](../assets/.qmllint.ini)).
-A common reason to configure this file is `UnqualifiedAccess=disable`. In many UI hierarchies where child components access root window or parent model properties unqualified (e.g. `sessionModel`, `fileLoaderModel`), qmllint flags every occurrence:
+Per-category overrides belong under the `[Warnings]` section (qmllint looks them up as
+`Warnings/<Category>` keys; a bare key outside a section is ignored). A common reason to
+configure this file is `[Warnings]` + `UnqualifiedAccess=disable`. In many UI hierarchies where child components access root window or parent model properties unqualified (e.g. `sessionModel`, `fileLoaderModel`), qmllint flags every occurrence:
 
 ```
 View/HeaderBar.qml:120:25: Unqualified access [unqualified]
@@ -492,13 +496,13 @@ QmlPrepareItems ──► QmlTypeInfo ──► QmlLint              (BeforeTarg
 | `QmlPrepareItems` | every build | Globs `qml/**/*.qml` + the model headers and derives each file's resource path and output `.cpp` path in a **second** metadata pass (§5.1). Must run unconditionally: the generation targets below are incremental, and a skipped target does not execute its `ItemGroup`s (§5.8). |
 | `QmlLint` | `BeforeTargets="PrepareForBuild"`, depends on `QmlTypeInfo` | One `qmllint` invocation for all QML sources (`-I <IntDir>qmltypes`). Errors fail the build; warnings print. Severities come from `.qmllint.ini` (§3.1). Also fails loudly if `qmllint.exe` is missing — a gate that silently disappears is worse than no gate. |
 | `QmlTypeInfo` | before lint and cachegen | `moc --output-json` per model header + `qmltyperegistrar` → `MyProject.Models.qmltypes` + the module `qmldir` (§3.3). Being a dependency of `QmlLint` is what keeps Debug builds (no AOT) from linting against stale metadata. |
-| `QmlCacheGen` | before `ClCompile` | One `qmlcachegen` per QML document → `$(IntDir)qmlcache/<name>_qml.cpp` + `.aotstats`. `Inputs`/`Outputs` make it incremental and invalidate it when the `qmlcachegen` binary changes (units are tied to the Qt version that produced them). |
-| `QmlCacheLoader` | after cachegen | One `qmlcachegen` run for `qmlcache_loader.cpp`, response file written by `WriteLinesToFile` (§3.2). |
+| `QmlCacheGen` | before `ClCompile` | One `qmlcachegen` per QML document → `$(IntDir)qmlcache/<relative-dir>/<name>_qml.cpp` + `.aotstats` (subdirectories mirrored so same-named documents do not collide). `Inputs`/`Outputs` make it incremental: the documents, model headers (type info), module `qmldir`, `.qrc`, and the `qmlcachegen` binary are inputs (units are tied to the Qt version that produced them). |
+| `QmlCacheLoader` | after cachegen | One `qmlcachegen` run for `qmlcache_loader.cpp`, response file written by `WriteLinesToFile` with `WriteOnlyWhenDifferent` (§3.2); `Inputs`/`Outputs` skip the loader when unchanged, and the target errors out if the response-file path contains spaces. |
 | `QmlCompileGenerated` | `BeforeTargets="ClCompile"` | Adds the generated `.cpp` files to `ClCompile` — the same pattern Qt VS Tools uses for its `moc_*.cpp` — with `PrecompiledHeader=NotUsing`, `AdditionalIncludeDirectories=$(QmlQtIncludeDir)`, `AdditionalOptions=/Zc:__cplusplus /utf-8` (§5.5, §5.6, §5.7). |
 | `QmlToolingInfo` | on demand | Prints resolved tool paths/properties for troubleshooting. |
 
 Switches (command line, e.g. `/p:QmlAotEnabled=false`): `QmlEnabled`, `QmlLintEnabled`,
-`QmlAotEnabled`, `QmlTypeInfoEnabled`, `QmlToolDir`.
+`QmlAotEnabled`, `QmlTypeInfoEnabled`, `QmlQtRootDir`, `QmlToolDir`.
 
 **`QmlAotEnabled` defaults to `false` in Debug and `true` otherwise.** Debug therefore loads the
 `qml.qrc` sources and compiles them at run time, so a QML edit costs only `rcc` +
@@ -731,7 +735,8 @@ Remaining limits and what would remove them *(documented)*:
 
 ## 9. Checklist after a Qt or Qt VS Tools upgrade
 
-1. `msbuild … /t:QmlToolingInfo` — tool paths still resolve, all three compilers exist.
+1. `msbuild … /t:QmlToolingInfo` — tool paths still resolve and the required tools
+   (`qmllint`, `qmlcachegen`, `qmltyperegistrar`, `moc`) exist.
 2. `--help` each of `qmlcachegen`, `qmltyperegistrar`, `qmllint`, `moc`; diff against §3 and §6.
 3. Full clean Debug + Release build; confirm `qmllint:`/`qmlcachegen:` messages appear.
 4. Re-run §7 step 3 (loader HIT) — cheap insurance that the resource-path contract did not change.
