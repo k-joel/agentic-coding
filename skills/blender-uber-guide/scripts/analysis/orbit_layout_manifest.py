@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
+"""Generate an orbit arc/marker manifest JSON for HUD animation layouts."""
 from __future__ import annotations
 import argparse, json, math
 from pathlib import Path
 
 def main():
-    ap=argparse.ArgumentParser()
-    ap.add_argument('--out', required=True)
-    ap.add_argument('--radii', nargs='+', type=float, default=[0.82, 0.93])
-    ap.add_argument('--markers', nargs='*', type=float, default=[0,90,180,270])
-    ap.add_argument('--arc-break-deg', type=float, default=18)
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--out', required=True, help='output manifest JSON path')
+    ap.add_argument('--radii', nargs='+', type=float, default=[0.82, 0.93], help='normalized radii for arc pairs (default: 0.82 0.93)')
+    ap.add_argument('--markers', nargs='*', type=float, default=[0,90,180,270], help='marker angles in degrees (default: 0 90 180 270)')
+    ap.add_argument('--arc-break-deg', type=float, default=18, help='gap in degrees at each arc break (default: 18)')
     args=ap.parse_args()
     arcs=[]
     for i,r in enumerate(args.radii):

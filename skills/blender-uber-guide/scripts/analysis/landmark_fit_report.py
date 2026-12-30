@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
+"""Compare source and product landmark JSON files and report per-landmark pixel error."""
 from __future__ import annotations
 import argparse,json,math
 from pathlib import Path
 
-def load(p): return json.load(open(p))
+def load(p):
+    with open(p, encoding="utf-8") as fh:
+        return json.load(fh)
 def pts(data):
     out={}
     for item in data.get('landmarks',[]):
@@ -12,7 +15,7 @@ def pts(data):
     return out
 
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument('--source',required=True); ap.add_argument('--product',required=True); ap.add_argument('--out',required=True); ap.add_argument('--tolerance-px',type=float,default=12)
+    ap=argparse.ArgumentParser(description=__doc__); ap.add_argument('--source',required=True,help='source landmark JSON'); ap.add_argument('--product',required=True,help='product/result landmark JSON'); ap.add_argument('--out',required=True,help='output landmark_fit_report JSON path'); ap.add_argument('--tolerance-px',type=float,default=12,help='maximum allowed landmark distance in pixels (default: 12)')
     args=ap.parse_args(); s=pts(load(args.source)); p=pts(load(args.product))
     rows=[]
     for key,sv in sorted(s.items()):

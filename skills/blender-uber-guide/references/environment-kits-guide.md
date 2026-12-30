@@ -18,7 +18,7 @@ Pairs with [core-workflow-guide.md](core-workflow-guide.md) for the `execute_ble
 
 ## Preflight
 
-1. **Connection:** if the `blender` MCP namespace is missing or failing, run [setup-guide.md](setup-guide.md) first. Inside Code Mode, wrap Python for `tools.blender.execute_blender_code` in `String.raw` and assign `result` at top level (no `return`).
+1. **Connection:** if the `blender` MCP server or its tools are missing or failing, run [setup-guide.md](setup-guide.md) first. Send Python to the `execute_blender_code` MCP tool with `result` assigned at top level (no `return`); see [core-workflow-guide.md](core-workflow-guide.md#tool-contract).
 2. **Read the scene before mutating it:** run `env_report` (for example `python ../scripts/run_in_blender.py --blend IN.blend --tool env_report`, or `env_report.run()` from MCP) and record `blender`, `units.scale_length`, `engine`, `camera`, `objects`, and `frame_range`. The generators below interpret length flags in meters and convert with `units.scale_length`.
 3. **Work on a copy:** generators reuse or replace owned datablocks (`terrain`, `scatter`, `kit_check`) and `--fix` mutates pieces in place. Save a working copy first. Do not restructure a user's live scene to run a tool.
 4. **Pick the destination first:** decide the target importer or engine, traversal scale, camera distance, and grid convention before generating geometry. Build a small test patch or a pair of adjacent kit modules first.
@@ -45,9 +45,9 @@ Pairs with [core-workflow-guide.md](core-workflow-guide.md) for the `execute_ble
 | `../scripts/kit_check.py` | Validate/fix modular pieces: transforms, footprint, pivot, seams, texel density, prefix | `objects, grid, pivot, texture, tol, prefix, fix` | `--save` |
 | `../scripts/env_report.py` | Read-only version, engine, units, render/color, object inventory | `limit, match` | — |
 
-- **MCP pattern:** `sys.path.insert(0, r"<skill-dir>/scripts"); import <name>; result = <name>.run(**kwargs)` (`<skill-dir>` is the installed `blender-uber-guide` skill directory). Each tool returns a JSON-serializable dict (`ok: true` on success) and raises `ValueError`/`KeyError` on invalid input. `kit_check.run` is the only report carrying `pass`.
+- **MCP pattern:** `sys.path.insert(0, r"<skill-dir>/scripts"); import <name>; result = <name>.run(**kwargs)`. Each tool returns a JSON-serializable dict (`ok: true` on success) and raises `ValueError`/`KeyError` on invalid input. `kit_check.run` is the only report carrying `pass`.
 - **Headless pattern:** `python ../scripts/run_in_blender.py [--empty | --blend IN.blend] --tool <name> [--require-pass] -- <flags>`, with `--save out.blend` appended to save. `--tool NAME -- --help` prints the option schema. `--empty` starts without the factory cube/camera/light. `--require-pass` exits 3 unless the final result has `pass: true`.
-- **`--save` is CLI-only:** the CLI pops `save` and calls `bpy.ops.wm.save_as_mainfile` only when `ok` is true. Passing `save=` to `run()` from MCP is ignored; save explicitly with `bpy.ops.wm.save_as_mainfile(filepath=r"C:\out\work.blend", check_existing=False)` (this changes the open file path).
+- **Saving from MCP:** `--save` is CLI-only and `save=` must not be passed to `run()` ([core-workflow-guide.md](core-workflow-guide.md#runner-flags-and-exit-codes)); call `bpy.ops.wm.save_as_mainfile(filepath=..., check_existing=False)` explicitly (this changes the open file path).
 - **Paths:** `//name` is blend-relative; other relative paths resolve from the process working directory. Missing parent directories are created for exports and `--save`.
 - **Scope flags:** `kit_check` and other `--objects` tools resolve explicit names first; omitted/`None` means selected meshes, else all visible meshes. Pass `--objects` explicitly in production scenes.
 
@@ -312,4 +312,4 @@ result = seam_report("SM_Wall_4m")
 - **`kit_check --fix` refuses or corrupts layout** — it only accepts independent static pieces (no parents/children, shape keys, animation, constraints, modifiers, library links) and copies shared mesh data → unparent/apply modifiers first or fix only free static pieces on a copy, then re-check.
 - **Texel density is `None` or misreported** — the piece has no UVs, or `--texture` does not match the real texture resolution → add a UV map and pass the actual texture size; density is compared to the kit median at a 25% threshold.
 - **Thin trims pass off-grid checks but gaps show in the snap render** — dimensions thinner than one grid cell are treated as trim thickness, not footprint → visually verify seams after snapping and rotating a copy 90°.
-- **MCP edits are not saved after `run()`** — `--save` is popped only by the CLI wrapper and `save=` in `run()` is ignored → call `bpy.ops.wm.save_as_mainfile(filepath=..., check_existing=False)` explicitly after MCP runs.
+- **MCP edits are not saved after `run()`** — saving is separate and `--save` is CLI-only → call `bpy.ops.wm.save_as_mainfile(filepath=..., check_existing=False)` explicitly after MCP runs (see [core-workflow-guide.md](core-workflow-guide.md#runner-flags-and-exit-codes)).

@@ -132,7 +132,7 @@ Other available overlays: `show_composition_golden_tria_b`, `show_composition_ha
 |---|---|---|---|
 | [`../scripts/camera_frame.py`](../scripts/camera_frame.py) | Audit an existing camera over sampled frames, or fit and link a new static camera | `objects` or `collection` (exactly one), `camera`, `create`, `activate`, `projection` (`PERSP`\|`ORTHO`), `lens`, `azimuth`, `elevation`, `safe`, `frames`, `vertices`, `min_fill`; CLI adds `--save` | `ok`, `pass`, `camera`, `created`, `method` (`boxes`\|`vertices`), `fill`, `min_fill`, `underfilled`, `subjects`, `safe`, `bounds`, `tightest_frames`, `samples`, `failed_count`, `failures`, `warnings` |
 
-- **MCP** (inside `execute_blender_code`; replace `<skill-dir>` with the installed `blender-uber-guide` folder):
+- **MCP** (inside `execute_blender_code`):
 
 ```python
 import sys

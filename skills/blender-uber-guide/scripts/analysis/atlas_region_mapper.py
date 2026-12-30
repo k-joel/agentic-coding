@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+"""Map measured source parts to candidate atlas regions by bbox aspect and area similarity."""
 from __future__ import annotations
 import argparse, json, math
 from pathlib import Path
@@ -10,11 +11,11 @@ def area(b):
     return float(b[2]) * float(b[3])
 
 def main():
-    ap=argparse.ArgumentParser()
+    ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--parts', required=True, help='source part_inventory.json')
     ap.add_argument('--regions', required=True, help='atlas_regions.json')
-    ap.add_argument('--out', required=True)
-    ap.add_argument('--max-candidates', type=int, default=5)
+    ap.add_argument('--out', required=True, help='output atlas_part_map_draft JSON path')
+    ap.add_argument('--max-candidates', type=int, default=5, help='candidate regions kept per part (default: 5)')
     args=ap.parse_args()
     parts=json.load(open(args.parts, encoding='utf-8')).get('parts', [])
     regs=json.load(open(args.regions, encoding='utf-8')).get('regions', [])

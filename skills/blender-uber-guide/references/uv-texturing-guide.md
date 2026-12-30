@@ -257,7 +257,7 @@ Failure modes the audit and review must catch:
 
 Workflow:
 
-1. **Audit current coverage** with `surface_texture_coverage_audit.py` (below): per-object UV layers, material slots, image texture nodes, face counts per material index, warnings. Default scope is objects named with the `AVATAR_BASE__` or `SIDE_BACK__` prefix — pass `--objects` explicitly for other assets.
+1. **Audit current coverage** with `surface_texture_coverage_audit.py` (below): per-object UV layers, material slots, image texture nodes, face counts per material index, warnings. Default scope is all visible mesh objects — pass `--objects` explicitly to narrow it.
 2. **Reject overlay-only fixes.** Curves and planes may add rim accents, but do not satisfy back/side fill unless the mesh surface beneath is also textured/materialized.
 3. **Create per-surface UVs.** Front/back caps: project local X/Z to 0–1 or map into a front/back atlas rectangle. Sidewall: map perimeter arc length to U and depth/front-back coordinate to V. If no clean side texture exists, use a procedural side material plus a baked glow/edge strip and document it.
 4. **Assign true surface materials.** Back cap and sidewall faces need material nodes, active UVs, and/or generated coordinates; separate curves stay accents.
@@ -268,7 +268,7 @@ Run the audit inside the live Blender session through MCP `execute_blender_code`
 ```python
 import runpy, sys
 saved = sys.argv
-sys.argv = ["surface_texture_coverage_audit.py", "--objects", "AVATAR_BASE__Logo", "SIDE_BACK__Logo",
+sys.argv = ["surface_texture_coverage_audit.py", "--objects", "GEO-logo_front", "GEO-logo_back",
             "--out", r"D:\work\coverage.json"]
 try:
     runpy.run_path(r"<skill-dir>/scripts/analysis/surface_texture_coverage_audit.py", run_name="__main__")
@@ -315,7 +315,7 @@ Output schema `surface_texture_coverage_audit.v1`: `objects` (each with `name`, 
 - **Decal floats or dips on a curved/creased surface** — offset or size is wrong for the curvature → read `gap_min_m`/`gap_max_m` and `warning`; lift-off (max gap > 3 × offset) → smaller `--size` or split the decal; dip (min gap < 0.6 × offset) → raise `--offset` or move it off the sharp crease. The default 2 mm offset sits above the 1 mm z-fight QA threshold.
 - **Back and sides look plain in a turntable while the front looks textured** — a projected plane or curve overlays count as a false pass → audit with `surface_texture_coverage_audit.py`, give caps and sidewall real UVs/materials, and render back and edge-on frames.
 - **`surface_texture_coverage_audit.py` actually ran but failed on `blender -b -P script -- ...`** — plain `argparse` sees Blender's own `-b -P ...` arguments in `sys.argv` → run it through MCP with the rewritten `sys.argv` + `runpy` pattern above (or any wrapper that sets `sys.argv` to just script + options).
-- **Coverage audit reports zero objects** — the default scope only matches names with the `AVATAR_BASE__` or `SIDE_BACK__` prefix → pass `--objects` explicitly.
+- **Coverage audit reports zero objects** — no visible mesh objects are in scope (hidden/excluded objects are skipped) → reveal the meshes or pass `--objects` explicitly.
 - **Lightmap glows unnaturally** — the lightmap is wired as emission → use it as a multiply/helper input or a separate channel, never emission.
 - **Edit Mode UV operators hit the wrong map or subset** — Blender 5.x shares UV selection state across maps → confirm `uv_layers.active` and the selected faces before calling UV operators.
 - **GLB exports without a texture** — material uses a non-exportable shader or an unconnected image → use Principled BSDF + Image Texture nodes with active UVs ([materials-guide.md](materials-guide.md), [export-optimization-guide.md](export-optimization-guide.md)).

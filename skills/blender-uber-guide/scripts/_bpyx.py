@@ -1,7 +1,4 @@
-"""Shared helpers for Blender Agent Skills (Blender 5.3+).
-
-Source of truth: shared/_bpyx.py. Copies in skills/*/scripts/ are synced by
-tools/sync_shared.py - never edit a copy.
+"""Shared helpers for the bundled Blender scripts (Blender 5.3+).
 
 Every skill script follows one contract:
   run(**kwargs) -> dict          # call from MCP / Python (import the module)

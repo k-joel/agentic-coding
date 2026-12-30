@@ -51,7 +51,7 @@ Set `scene.render.fps` / `scene.render.fps_base` and the frame range **before** 
 
 Invocation contract:
 
-- **From MCP:** prepend the skill scripts directory once per code block (`<skill-dir>` is the absolute path of the installed `blender-uber-guide` folder that contains `scripts/`), import by module name, and call `run(**kwargs)`. Each call returns a JSON-safe dict (`ok` only means the script ran; check `pass`, `loops`, `hitches`, `unmapped_key_parts`, `baked`, or `mapped` for the verdict). Scripts under `../scripts/` are vendored from EL4CTEO/blender-skills; `../scripts/analysis/orbit_layout_manifest.py` is from RobLe3/cc-blender-skill (see [ATTRIBUTION.md](../ATTRIBUTION.md)).
+- **From MCP:** prepend the skill scripts directory once per code block, import by module name, and call `run(**kwargs)`. Each call returns a JSON-safe dict (`ok` only means the script ran; check `pass`, `loops`, `hitches`, `unmapped_key_parts`, `baked`, or `mapped` for the verdict). Scripts under `../scripts/` are vendored from EL4CTEO/blender-skills; `../scripts/analysis/orbit_layout_manifest.py` is from RobLe3/cc-blender-skill (see [ATTRIBUTION.md](../ATTRIBUTION.md)).
 
 ```python
 import sys

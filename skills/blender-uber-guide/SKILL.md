@@ -5,11 +5,17 @@ description: "Use for any 3D work in Blender 5.3+ through the official Blender L
 
 # Blender Uber Guide — Official Blender Lab MCP (Blender 5.3+)
 
-A lean router to 28 on-demand reference guides for Blender 5.3+ work over the official Blender Lab MCP (`blender` namespace in OpenCode Code Mode). Load only the guides the task needs, in the order below.
+A lean router to 28 on-demand reference guides for Blender 5.3+ work over the official Blender Lab MCP (`blender` server). Load only the guides the task needs, in the order below.
+
+## Variables
+
+- `<skill-dir>` = The absolute path of the installed `blender-uber-guide` skill folder (the directory containing `SKILL.md`, `scripts/`, and `references/`).
+- `<mcp-clone>` = The local path where the official Blender Lab MCP repository is cloned; used only by [references/setup-guide.md](references/setup-guide.md).
+- `<official-repo-url>` = The clone URL of the official Blender Lab MCP repository, taken from the official source link in the setup guide.
 
 ## Step 1: Verify the MCP connection first (preflight)
 
-If the user's Blender MCP connection is **not already verified in this session** — first Blender request, newly configured or restarted Blender, missing `blender` namespace, unexplained tool errors — read [references/setup-guide.md](references/setup-guide.md) and run its preflight **before** opening any other guide or touching the scene. Preflight covers tool discovery, read-only blend/scene summary calls, an `execute_blender_code` smoke test, and a screenshot smoke test. Do not mutate the scene, guess tool signatures (use `search({ namespace: "blender", query: "..." })`), or attempt setup fixes from memory.
+If the user's Blender MCP connection is **not already verified in this session** — first Blender request, newly configured or restarted Blender, missing `blender` MCP server or tools, unexplained tool errors — read [references/setup-guide.md](references/setup-guide.md) and run its preflight **before** opening any other guide or touching the scene. Preflight covers tool discovery, read-only blend/scene summary calls, an `execute_blender_code` smoke test, and a screenshot smoke test. Do not mutate the scene, guess MCP tool names or signatures (discover them through your MCP client), or attempt setup fixes from memory.
 
 ## Step 2: Load the core workflow rules
 
@@ -52,8 +58,6 @@ Read the matching guide before working in that domain; setup and core workflow c
 
 ## Bundled scripts and assets
 
-`<skill-dir>` below is the installed `blender-uber-guide` folder that contains `SKILL.md`.
-
 - **`scripts/`** — 45 headless-catalog tools plus live-only [track_camera.py](scripts/track_camera.py), the host launcher [run_in_blender.py](scripts/run_in_blender.py), and the shared [_bpyx.py](scripts/_bpyx.py) helper. Each tool exposes `run(**kwargs)` returning a JSON-safe dict.
 - **From MCP (inside `execute_blender_code`)** — add the scripts folder to `sys.path`, import the module (fresh namespace every call), and call `run(**kwargs)`:
 
@@ -74,9 +78,9 @@ Read the matching guide before working in that domain; setup and core workflow c
 ## Golden rules
 
 - **Route, then read.** Read only the guide(s) the task needs and follow the one owning that workflow instead of improvising recipes or mixing overlapping instructions.
-- **Preflight before everything** when the connection is unverified or broken; never mutate the scene, guess MCP tool signatures, or hand-edit `service.json` — follow the setup guide's registration flow (`opencode.json` is editable).
+- **Preflight before everything** when the connection is unverified or broken; never mutate the scene or guess MCP tool signatures — follow [references/setup-guide.md](references/setup-guide.md) for connection repair and registration.
 - **Inspect before editing.** Confirm the open scene, active object, mode, and exact datablock names with read-only summary tools or read-only `bpy` queries. Never reset, clear, or reload a user's live scene; preserve unsaved state.
-- **Respect the `execute_blender_code` contract.** Top-level Python, fresh namespace, no `return`: assign a JSON-serialisable dict to `result`, wrap source in `String.raw`, re-import modules every call, check the response `status` and inner result fields, and never replay a timed-out mutation or render without inspecting the scene first.
+- **Respect the `execute_blender_code` contract.** Follow the contract in [references/core-workflow-guide.md](references/core-workflow-guide.md): top-level Python that assigns `result` (no `return`), a fresh namespace each call, status/result verification, and no blind retry after a timeout.
 - **Prefer data APIs over operators**, and copy Blender 5.3 socket/property names and material assignments from the actual guide for the task.
 - **Save explicitly.** Write outputs to paths the user named (or a new `copy=True` file); never overwrite user files by default.
 - **Verify visually before reporting success.** Inspect the screenshot or rendered image itself for visible subject, proportions, composition, and materials, and confirm the output file exists on disk. A numeric pass without a correct image is not done.

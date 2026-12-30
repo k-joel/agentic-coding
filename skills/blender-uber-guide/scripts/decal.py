@@ -1,8 +1,8 @@
 """Mesh decal that conforms to a surface without z-fighting: a subdivided plane placed at the
 closest surface point, shrinkwrapped a fixed offset above it, parented, alpha material, no shadow.
 
-The offset (default 2 mm) stays above blender-asset-qa's 1 mm z-fight threshold and below what the
-eye sees as floating. Size follows the image aspect. The result reports the measured min/max gap.
+The offset (default 2 mm) stays above the 1 mm z-fight threshold checked by qa_check and below what
+the eye sees as floating. Size follows the image aspect. The result reports the measured min/max gap.
 Usage:
   blender -b f.blend -P decal.py -- --target Wall --at 0 -0.1 1.5 --image //decals/logo.png
       [--size 0.5] [--rotation 0] [--offset 0.002] [--subdiv 16 (auto-doubles to 128)] [--name DC_Logo] [--save out.blend]
@@ -42,7 +42,7 @@ def _material(name, image, color):
 
 def _gaps(ob, target):
     """World distance to the target at every evaluated triangle's centroid and corners-towards-centroid
-    (where flat triangles over a convex crease dip closest), like blender-asset-qa samples them."""
+    (where flat triangles over a convex crease dip closest), like qa_check samples them."""
     dg = bpy.context.evaluated_depsgraph_get()
     eo = ob.evaluated_get(dg)
     me = eo.to_mesh()

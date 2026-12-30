@@ -52,10 +52,9 @@ Pairs with [core-workflow-guide.md](core-workflow-guide.md) for the `execute_ble
 | `../scripts/stress_poses.py` | Supporting | Creates the `QA_Stress` action (rest, raised arms, bent elbows, knee lift, crouch, spine twist) for deformation and penetration checks |
 | `../scripts/mesh_stats.py`, `../scripts/qa_check.py`, `../scripts/review_shots.py` | Supporting | Budget measurement, mesh QA and multi-angle review (see [asset-qa-guide.md](asset-qa-guide.md)) |
 
-Call from MCP inside `execute` with `execute_blender_code`. `run(**kwargs)` returns a JSON-serialisable dict; it never saves or quits the `.blend` (cards mode writes its atlas PNGs to `out`). Save explicitly with `bpy.ops.wm.save_as_mainfile(filepath=..., check_existing=False)` on a working copy, never over the user's file. `--save` is CLI-only.
+Call `execute_blender_code` with this Python source. `run(**kwargs)` returns a JSON-serialisable dict; it never saves or quits the `.blend` (cards mode writes its atlas PNGs to `out`). Saving is separate (`--save` is CLI-only and `save=` must not be passed to `run()` — see [core-workflow-guide.md](core-workflow-guide.md#runner-flags-and-exit-codes)): call `bpy.ops.wm.save_as_mainfile(filepath=..., check_existing=False)` on a working copy, never over the user's file.
 
-```js
-const code = String.raw`
+```python
 import sys, bpy
 sys.path.insert(0, r"<skill-dir>/scripts")
 import garment
@@ -64,11 +63,9 @@ result = garment.run(
     offset=0.008, thickness=0.003,
     morphs=True, hide_body=True,
 )
-`;
-return await tools.blender.execute_blender_code({ code });
 ```
 
-`<skill-dir>` is the absolute path of the installed `blender-uber-guide` skill directory (the folder that contains `scripts/`). Headless commands below use `../scripts/run_in_blender.py`, so run them from this guide's folder (`references/`). Each invocation prints one JSON object and exits; for example:
+Headless commands below use `../scripts/run_in_blender.py`, so run them from this guide's folder (`references/`). Each invocation prints one JSON object and exits; for example:
 
 ```powershell
 python ../scripts/run_in_blender.py --blend head.blend --tool groom -- --help
@@ -150,14 +147,11 @@ Inspect the very first frame for intersections before trusting the result. This 
 
 ### Single pose
 
-```js
-const code = String.raw`
+```python
 import sys, bpy
 sys.path.insert(0, r"<skill-dir>/scripts")
 import garment
 result = garment.run(body="Body", check="Shirt")
-`;
-return await tools.blender.execute_blender_code({ code });
 ```
 
 Returns `{ok, pass, garment, covered_verts, poke_verts, poke_max_m}` for the current evaluated pose. Pose the rig first, then check.
@@ -193,8 +187,7 @@ Start with the scalp. The emitter needs usable UVs (hair attaches by UV) and ide
 
 ### 1. Create the groom
 
-```js
-const code = String.raw`
+```python
 import sys
 sys.path.insert(0, r"<skill-dir>/scripts")
 import groom
@@ -203,8 +196,6 @@ result = groom.run(
     length=0.15, density=2000, children=150000,
     viewport=0.15, clump=0.5, seed=7,
 )
-`;
-return await tools.blender.execute_blender_code({ code });
 ```
 
 Headless equivalent:
@@ -253,8 +244,7 @@ For hair dynamics, particle hair, or rendering curves through a cache, continue 
 
 ## Hair Cards for Games
 
-```js
-const code = String.raw`
+```python
 import sys
 sys.path.insert(0, r"<skill-dir>/scripts")
 import groom
@@ -262,8 +252,6 @@ result = groom.run(
     cards="Hair", card_count=150, card_width=0.012,
     atlas_columns=8, atlas_res=2048, out="//textures", seed=7,
 )
-`;
-return await tools.blender.execute_blender_code({ code });
 ```
 
 Headless:

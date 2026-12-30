@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+"""Check shared-axis dimension agreement across front/side/top/back reference views."""
 from __future__ import annotations
 import argparse, json, math
 from pathlib import Path
@@ -37,10 +38,10 @@ def dims_from_views(views):
     return dims
 
 def main():
-    ap=argparse.ArgumentParser()
+    ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--input', required=True, help='JSON with views.{front,side,top,back}.bbox=[x,y,w,h]')
-    ap.add_argument('--out', required=True)
-    ap.add_argument('--tolerance', type=float, default=0.12, help='relative shared-axis mismatch tolerance')
+    ap.add_argument('--out', required=True, help='output multiview_constraint_report JSON path')
+    ap.add_argument('--tolerance', type=float, default=0.12, help='relative shared-axis mismatch tolerance (default: 0.12)')
     args=ap.parse_args()
     data=json.load(open(args.input, encoding='utf-8'))
     views=load_views(data)

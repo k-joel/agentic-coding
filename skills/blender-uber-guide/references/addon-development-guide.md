@@ -99,7 +99,6 @@ paths_exclude_pattern = ["__pycache__/", "/.git/", "/tests/", "*.zip"]
 The bundled scaffold lives at `../assets/addon_template/` (`blender_manifest.toml`, `__init__.py`, `operators.py`, `ui.py`). Copy it into a project directory before editing — do not edit the asset in place.
 
 ```powershell
-# <skill-dir> is the installed skill root (the folder containing SKILL.md)
 Copy-Item -Recurse "<skill-dir>/assets/addon_template" "./my_tool"
 ```
 
@@ -161,7 +160,7 @@ Define the contract before writing behavior. The template operator moves each se
 | `../scripts/run_in_blender.py` | Host Python 3.9+ (no `bpy`) | Discover Blender, launch `--tool check_addon`, forward JSON, map exit codes |
 | `../assets/addon_template/` | n/a | The four-file scaffold copied above |
 
-Because the checker requires `bpy.app.background`, call it from a terminal with the headless runner (from `references/` the launcher path is `../scripts/run_in_blender.py`; `<skill-dir>` is the installed skill root containing `SKILL.md`):
+Because the checker requires `bpy.app.background`, call it from a terminal with the headless runner (from `references/` the launcher path is `../scripts/run_in_blender.py`):
 
 ```bash
 python <skill-dir>/scripts/run_in_blender.py --tool check_addon -- --help
@@ -238,10 +237,9 @@ Workflow:
 
    `-r`/`--repo` is required and `-e`/`--enable` enables after install (verified from Blender 5.3 `--command extension install-file --help`). Installing writes the user profile; do it only for testing or requested delivery. If a CLI-installed package does not appear in an already-running GUI, restart Blender before enabling.
 
-3. **Confirm registration through the live MCP.** Run this inside the `execute` tool (assign `result`, no `return`; wrap Python in `String.raw` so backslashes survive):
+3. **Confirm registration through the live MCP.** Send this Python source to `execute_blender_code` (top-level code assigns `result`, no `return`):
 
-   ```js
-   const code = String.raw`
+   ```python
    import bpy
    result = {
        "enabled": [a.module for a in bpy.context.preferences.addons if a.module.split(".")[-1] == "my_tool"],
@@ -249,16 +247,13 @@ Workflow:
        "panel": hasattr(bpy.types, "MYTOOL_PT_main"),
        "scene_prop": "my_tool" in bpy.types.Scene.bl_rna.properties,
    }
-   `;
-   return await tools.blender.execute_blender_code({ code });
    ```
 
    After enabling, `enabled` contains an entry ending in `my_tool` (for example `bl_ext.user_default.my_tool`), and `operator`, `panel`, and `scene_prop` are true. After disabling, all three registration checks are false. These predicates were verified against template register/unregister on Blender 5.3; note that registered operator, PropertyGroup, and AddonPreferences classes are not reliably exposed as `hasattr(bpy.types, ...)`, so check `dir(bpy.ops.my_tool)`, the panel class, and `Scene.bl_rna.properties` instead.
 
 4. **Exercise operator behavior in a disposable scene or saved copy.** Do not mutate the user's live scene for testing. Switch to Object Mode first, then run a probe that cleans up after itself (`MYTOOL_probe` is a temporary Empty):
 
-   ```js
-   const code = String.raw`
+   ```python
    import bpy
    if bpy.context.mode != "OBJECT":
        result = {"ok": False, "error": f"switch to Object Mode first (current: {bpy.context.mode})"}
@@ -277,8 +272,6 @@ Workflow:
            result = {"ok": True, "status": status, "delta": delta}
        finally:
            bpy.data.objects.remove(probe, do_unlink=True)
-   `;
-   return await tools.blender.execute_blender_code({ code });
    ```
 
    For the template operator, a valid call returns `status: ["FINISHED"]` and `delta: [0.25, 0.0, 0.0]` (verified on the template in Blender 5.3). Calling the operator when `poll()` fails (for example no editable selection) raises `RuntimeError: Operator ... poll() failed, context is incorrect`; when `poll()` passes but every target location axis is locked, `execute()` reports a WARNING and returns `{"CANCELLED"}` without moving anything (verified with `lock_location[0] = True`). Pass operator properties explicitly in scripted tests; `invoke()` is the UI path that seeds them from the panel's scene settings.

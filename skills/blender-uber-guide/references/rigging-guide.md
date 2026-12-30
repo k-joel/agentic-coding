@@ -44,7 +44,7 @@ Identify the working skeleton, the deform skeleton, the rest pose, and the targe
 
 Invocation contract:
 
-- **From MCP:** prepend the skill scripts directory (`<skill-dir>` is the absolute path of the installed `blender-uber-guide` folder that contains `scripts/`), import by module name, and call `run(**kwargs)`; every call returns a JSON-safe dict. `ok: true` only means the script executed — check `pass`, `errors`, `warnings`, `missing_roles`, `unweighted_verts`, and `unsculpted` for the verdict. Scripts under `../scripts/` are vendored from EL4CTEO/blender-skills (see [ATTRIBUTION.md](../ATTRIBUTION.md)).
+- **From MCP:** prepend the skill scripts directory, import by module name, and call `run(**kwargs)`; every call returns a JSON-safe dict. `ok: true` only means the script executed — check `pass`, `errors`, `warnings`, `missing_roles`, `unweighted_verts`, and `unsculpted` for the verdict. Scripts under `../scripts/` are vendored from EL4CTEO/blender-skills (see [ATTRIBUTION.md](../ATTRIBUTION.md)).
 
 ```python
 import sys

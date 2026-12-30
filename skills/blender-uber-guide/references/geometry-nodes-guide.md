@@ -156,7 +156,7 @@ Call `g.run(describe_types=[...])` / `--describe` against the installed build in
 
 ### From MCP (`execute_blender_code`)
 
-Discover the tool with `search({ namespace: "blender", query: "execute_blender_code" })`, then run Python that assigns `result` (no top-level `return`; see [core-workflow-guide.md](./core-workflow-guide.md)). Replace `<skill-dir>` with the absolute path of this skill folder.
+Call the `execute_blender_code` MCP tool with Python that assigns `result` (no top-level `return`; see [core-workflow-guide.md](./core-workflow-guide.md)).
 
 ```python
 import sys
@@ -177,7 +177,7 @@ Keep specs as dicts in MCP; passing a string makes `run()` open it as a JSON fil
 
 ### From the headless runner (system Python → background Blender)
 
-Commands use `../scripts/` relative to this guide's directory (`references/`); from the workspace root use `skills/blender-uber-guide/scripts/run_in_blender.py` instead.
+Commands use `../scripts/` relative to this guide's directory (`references/`); from elsewhere use `<skill-dir>/scripts/run_in_blender.py` instead.
 
 ```powershell
 # Option schema as JSON (prints the schema without building a scene)

@@ -54,14 +54,14 @@ def audit_object(obj):
 
 
 def main():
-    ap=argparse.ArgumentParser()
-    ap.add_argument('--objects', nargs='*', help='Object names to audit; default: all AVATAR_BASE__/SIDE_BACK__ objects')
-    ap.add_argument('--out')
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--objects', nargs='*', help='Object names to audit; default: all visible mesh objects')
+    ap.add_argument('--out', help='optional output JSON path')
     args=ap.parse_args()
     if args.objects:
         objs=[bpy.data.objects[n] for n in args.objects if n in bpy.data.objects]
     else:
-        objs=[o for o in bpy.context.scene.objects if o.name.startswith(('AVATAR_BASE__','SIDE_BACK__'))]
+        objs=[o for o in bpy.context.view_layer.objects if o.type == 'MESH' and o.visible_get()]
     report={'schema':'surface_texture_coverage_audit.v1','objects':[audit_object(o) for o in objs], 'summary':{}}
     warnings=[]
     for o in report['objects']:
@@ -70,7 +70,8 @@ def main():
     report['summary']={'objects':len(report['objects']),'warnings':len(warnings),'warning_items':warnings}
     txt=json.dumps(report,indent=2)
     if args.out:
-        open(args.out,'w').write(txt)
+        with open(args.out, 'w', encoding='utf-8') as fh:
+            fh.write(txt)
     print(txt)
 
 if __name__=='__main__':

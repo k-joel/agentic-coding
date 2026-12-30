@@ -32,48 +32,14 @@ import sys
 MARK = "@@JSON@@"
 
 
-def skill_aliases():
-    """Names used before related skills were combined. Also read by the installers."""
-    path = Path(__file__).with_name("skill_aliases.txt")
-    if not path.is_file():
-        return {}
-    aliases = {}
-    for line in path.read_text("utf-8").splitlines():
-        if not line.strip():
-            continue
-        parts = line.split()
-        if len(parts) != 2:
-            raise ValueError(f"invalid skill alias line: {line!r}")
-        aliases[parts[0]] = parts[1]
-    return aliases
-
-
-def migrated_script(value):
-    """Redirect an old positional script path only within its original installation."""
-    path = Path(value)
-    if path.parent.name == "scripts":
-        replacement = skill_aliases().get(path.parent.parent.name)
-        if replacement:
-            target = path.parents[2] / replacement / "scripts" / path.name
-            if target.is_file() and (target.parents[1] / "SKILL.md").is_file():
-                return str(target)
-    return value
-
-
 def catalog():
-    """Only discover installed siblings. Keep symlinked partial installs scoped to their root."""
+    """Discover sibling skill scripts and map each tool name to its script path."""
     root = Path(__file__).absolute().parents[2]
-    aliases = skill_aliases()
     tools = {}
     for path in sorted(root.glob("blender-*/scripts/*.py")):
         if path.name.startswith("_") or path.stem in {"run_in_blender", "track_camera"}:
             continue
         if (path.parents[1] / "SKILL.md").is_file():
-            # A copied 2.0 installation may still contain the former skill.
-            replacement = aliases.get(path.parents[1].name)
-            if (replacement and (root / replacement / "SKILL.md").is_file()
-                    and (root / replacement / "scripts" / path.name).is_file()):
-                continue
             if path.stem in tools:
                 raise ValueError(f"ambiguous tool {path.stem}: use a script path")
             tools[path.stem] = path
@@ -315,12 +281,7 @@ def main():
     if args.expr is not None:
         cmd += ["--python-expr", args.expr]
     else:
-        try:
-            script = migrated_script(unmangle(args.script))
-        except ValueError as exc:
-            print(json.dumps({"ok": False, "error": str(exc)}))
-            return 2
-        cmd += ["-P", to_windows_path(script, exe)]
+        cmd += ["-P", to_windows_path(unmangle(args.script), exe)]
     cmd += ["--"] + convert_rest_paths(rest, exe)
     try:
         # Keep a bounded diagnostic tail and forward each completed record immediately.

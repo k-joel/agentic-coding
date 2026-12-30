@@ -18,17 +18,11 @@ Pairs with [setup-guide.md](setup-guide.md): run that preflight first whenever t
 
 ## Execution Model
 
-Interactive work runs through the official Blender Lab MCP (`blender` namespace in OpenCode Code Mode) against a running Blender 5.3+ GUI; reproducible scripted jobs can instead run headless through `run_in_blender.py` (see [Scripts](#scripts)). Pick one execution path per task. If the `blender` namespace is missing or a call cannot reach Blender, stop and run [setup-guide.md](setup-guide.md); never guess a connection fix or mutate the scene blind.
+Interactive work runs through the official Blender Lab MCP (`blender` server) against a running Blender 5.3+ GUI; reproducible scripted jobs can instead run headless through `run_in_blender.py` (see [Scripts](#scripts)). Pick one execution path per task. If the `blender` server or its tools are missing or a call cannot reach Blender, stop and run [setup-guide.md](setup-guide.md); never guess a connection fix or mutate the scene blind.
 
 ### Tool Contract
 
-Discover signatures with `search` before calling; never guess tool names or argument shapes:
-
-```js
-search({ namespace: "blender", query: "execute_blender_code" });
-search({ namespace: "blender", query: "summary" });
-search({ namespace: "blender", query: "screenshot" });
-```
+Discover exact tool names and argument schemas with your MCP client's tool listing/discovery before calling; never guess tool names or argument shapes.
 
 | Tool | Kind | Use |
 |---|---|---|
@@ -47,21 +41,20 @@ search({ namespace: "blender", query: "screenshot" });
 
 - **Fresh namespace every call.** Only datablocks in `bpy.data` and saved files persist between calls — never Python variables. Re-import `bpy`, `math`, `bmesh`, `numpy`, and skill scripts in every call.
 - **Top-level exec, no `return`.** Assign a JSON-serialisable dict to `result`; a top-level `return` is a `SyntaxError`.
-- **Use `String.raw` in JavaScript** so Python backslashes (`\n`, raw Windows paths) survive into the Python source.
+- **Preserve backslashes across the MCP transport.** Python source passes through a string/JSON layer that can interpret `\n`, `\t`, and similar escapes; escape backslashes or use a raw string/transport encoding so Python escapes and raw Windows paths reach Blender intact.
 - **Envelope:** `{"status": "ok", "result": ...}` or `{"status": "error", "message": "<traceback>"}`. Check the outer `status` and any inner `result.status`; a call that returns without throwing is not proof of success.
 - **Timeout: 300 s.** Chunk work into small calls. After a timeout, inspect the scene before retrying; never replay a mutation or resubmit a running render blindly.
 - **`print()` output is captured** when present, but a structured `result` is the reliable channel.
 
-```js
-const code = String.raw`
+Example Python source for `execute_blender_code`:
+
+```python
 import bpy
 ob = bpy.data.objects.get("GEO-crate")
 result = {
     "objects": [o.name for o in bpy.data.objects],
     "verts": len(ob.data.vertices) if ob and ob.type == "MESH" else None,
 }
-`;
-return await tools.blender.execute_blender_code({ code });
 ```
 
 Before editing, confirm the open scene, frame, mode, and exact object names (read-only summary tools, plus `env_report.run()` or a small read-only `execute_blender_code` query where needed). Work on the user's live scene as-is: preserve unsaved state and never reset the scene just to get a clean context.
@@ -663,7 +656,7 @@ The 5.3.1 corrective release changed no API needed by these tools, but it fixed 
 
 ## Scripts
 
-This skill bundles 47 scripts in `scripts/` — 45 catalog tools, live-only `track_camera.py`, and the host-side `run_in_blender.py` — plus the shared `_bpyx.py` helper; offline pure-`bpy`/stdlib helpers live in `scripts/analysis/`. Commands below use paths relative to this guide's folder (`references/`); from the workspace root prefix `skills/blender-uber-guide/`.
+This skill bundles 47 scripts in `scripts/` — 45 catalog tools, live-only `track_camera.py`, and the host-side `run_in_blender.py` — plus the shared `_bpyx.py` helper; offline pure-`bpy`/stdlib helpers live in `scripts/analysis/`. Commands below use paths relative to this guide's folder (`references/`); from elsewhere use `<skill-dir>/scripts/run_in_blender.py`.
 
 | Script | Purpose | Headless runner invocation |
 |---|---|---|
@@ -675,7 +668,7 @@ This skill bundles 47 scripts in `scripts/` — 45 catalog tools, live-only `tra
 
 - `run_in_blender.py` resolves its catalog root as `Path(__file__).parents[2]` (the `skills/` directory), then globs `blender-*/scripts/*.py` for sibling skills that contain `SKILL.md`. This skill's directory name (`blender-uber-guide`) matches `blender-*`, so its scripts are discovered with no runner changes.
 - Skipped by the catalog: `_`-prefixed helpers (`_bpyx.py`), `run_in_blender.py` itself, and `track_camera.py` (live-only, because Clip Editor operators need a real window — import it in the live MCP/GUI session and call `track_camera.run(clip=...)`; see [video-editing-guide.md](video-editing-guide.md)).
-- `scripts/analysis/*.py` are offline pure-`bpy`/stdlib helpers; the glob is non-recursive, so they are never exposed as headless `--tool` entries, and their plain JSON/path stdout does not satisfy the runner's `@@JSON@@` contract — do not launch them through `run_in_blender.py` (positional `SCRIPT.py` mode exits 1 with "Script emitted no @@JSON@@ result"). Run the pure-stdlib helpers (`atlas_region_mapper.py`, `fit_repair_queue.py`, `landmark_fit_report.py`, `orbit_layout_manifest.py`, `view_constraint_report.py`) with system Python directly, e.g. `python ../scripts/analysis/orbit_layout_manifest.py --out manifest.json`. Import and call the Blender-dependent helpers (`surface_texture_coverage_audit.py`, `collision_preflight.py`, `multires_bake_export.py`) inside Blender/MCP: `sys.path.insert(0, r"<skill-dir>/scripts/analysis"); import surface_texture_coverage_audit` (re-import each call). Their workflows are documented in [reference-validation-guide.md](reference-validation-guide.md) and [multiview-reference-modeling-guide.md](multiview-reference-modeling-guide.md).
+- `scripts/analysis/*.py` are offline pure-`bpy`/stdlib helpers; the glob is non-recursive, so they are never exposed as headless `--tool` entries, and their plain JSON/path stdout does not satisfy the runner's `@@JSON@@` contract — do not launch them through `run_in_blender.py` (positional `SCRIPT.py` mode exits 1 with "Script emitted no @@JSON@@ result"). Run the pure-stdlib helpers (`atlas_region_mapper.py`, `fit_repair_queue.py`, `landmark_fit_report.py`, `orbit_layout_manifest.py`, `view_constraint_report.py`) with system Python directly, e.g. `python ../scripts/analysis/orbit_layout_manifest.py --out manifest.json`; their workflows are documented in [uv-texturing-guide.md](uv-texturing-guide.md) (`atlas_region_mapper.py`), [animation-guide.md](animation-guide.md) (`orbit_layout_manifest.py`), and [reference-validation-guide.md](reference-validation-guide.md) / [multiview-reference-modeling-guide.md](multiview-reference-modeling-guide.md) (`fit_repair_queue.py`, `landmark_fit_report.py`, `view_constraint_report.py`). Inside Blender/MCP, load the Blender-dependent helpers with `runpy.run_path(r"<skill-dir>/scripts/analysis/<helper>.py")` (or add `scripts/analysis` to `sys.path` and import the module, re-importing each call): `collision_preflight.py` exposes `validate_collider`, `collision_report`, and `export_collision_fbx` (documented in [export-optimization-guide.md](export-optimization-guide.md)); `multires_bake_export.py` exposes `bake_export_cage` (documented in [texture-baking-guide.md](texture-baking-guide.md)); `surface_texture_coverage_audit.py` has no callable `run()` and executes `main()` from `__main__`, parsing `sys.argv` — run it via `runpy.run_path(..., run_name="__main__")` with `sys.argv` rewritten to script + options (documented in [uv-texturing-guide.md](uv-texturing-guide.md)).
 - Blender resolution order: `BLENDER_EXE` environment variable → `PATH` → standard install directories (newest version wins, including WSL2 + Windows Blender). `--which` prints the resolved executable.
 
 ### Runner Flags and Exit Codes
@@ -696,7 +689,7 @@ Runner flags come before `--`; tool arguments follow it. The positional `SCRIPT.
 
 Tool arguments after `--`:
 
-- `--save NAME.blend` (CLI only) saves a working copy after a successful `run()` and adds `"saved": "<absolute path>"` to the result. Feed that returned path to the next invocation.
+- `--save NAME.blend` is CLI-only: `_bpyx.cli` pops `save`, calls `bpy.ops.wm.save_as_mainfile` only when the result has no `ok: false` (a missing `ok` counts as success), rejects non-`.blend` names, and adds `"saved": "<absolute path>"` to the result. Do not pass `save=` to `run()`: tools with `**_` silently ignore it and the rest raise `TypeError`. From MCP, saving is separate — call `bpy.ops.wm.save_as_mainfile(filepath=..., check_existing=False)` on a working copy. Feed the returned `saved` path to the next invocation.
 - `--out PATH` is the conventional flag for file-producing tools (render sequences, exports, review shots, bake maps). A path beginning with `//` resolves beside the **input** `.blend`; for an unsaved scene use an absolute output path.
 - `--objects A B ...` is the shared scope flag: exact object names, else selected, else visible objects depending on the tool.
 
@@ -724,14 +717,14 @@ result = {"audit": scene_audit.run(objects=["GEO-crate"], fix=["paths"])}
 
 ## Common Pitfalls
 
-- **A Blender tool name is unknown or arguments are guessed** — official Lab MCP signatures are not reliable from memory → call `search({ namespace: "blender", query: "..." })` in Code Mode first, then call `await tools.blender.<tool>({...})` inside `execute`.
+- **A Blender tool name is unknown or arguments are guessed** — official Lab MCP signatures are not reliable from memory → list the `blender` MCP server's tools and argument schemas through your MCP client first, then call the tool with its exact name and arguments.
 - **`execute_blender_code` fails with a `SyntaxError` about `return`** — the tool executes top-level code, not a function body → assign a JSON-serialisable dict to `result` and do not use `return`.
-- **Python backslashes vanish or Windows paths break inside `execute_blender_code`** — JS template literals interpret `\n`, `\t`, and similar escapes → wrap Python source in `String.raw` backtick literals.
+- **Python backslashes vanish or Windows paths break inside `execute_blender_code`** — a JS template literal or JSON string layer interprets `\n`, `\t`, and similar escapes → use a raw/escaped transport encoding so the Python source reaches Blender with its backslashes intact.
 - **A variable or import from a previous call is missing, or an object created in one call is not found in the next** — every `execute_blender_code` call starts a fresh Python namespace; only `bpy.data` persists → re-import all modules each call and identify objects by stable `bpy.data` name, never by a Python variable.
 - **A call returns without an exception but the operation did not happen** — the official envelope can carry a Python traceback or an inner failure → check the outer `status` and any inner `result.status`; `isError=false` alone does not prove success.
 - **A long call times out at 300 s** — the MCP client timeout is 300 s and a render or heavy operation may still be running → chunk work into smaller calls; after a timeout inspect the scene before retrying and never replay a mutation or resubmit a render blindly.
 - **Summary tools show dimensions but no vertex/face counts** — official object summaries report dimensions and hierarchy, not mesh statistics → run bpy (`len(ob.data.vertices)`, `len(ob.data.polygons)`, evaluated `to_mesh()` counts) or `qa_check` for counts and geometry validation.
-- **Screenshot return value is `null`/empty in `execute`, yet an image is attached** — images are auto-downscaled to fit the 1 MiB MCP message limit (~768 KB raw PNG) and the awaited JS value may be `null` → judge by the attached image, not the return value; for exact files render to disk instead.
+- **Screenshot return value is `null`/empty, yet an image is attached** — images are auto-downscaled to fit the 1 MiB MCP message limit (~768 KB raw PNG) and the tool's return value may be `null` → judge by the attached image, not the return value; for exact files render to disk instead.
 - **`get_screenshot_*` fails or is rejected** — screenshots require an interactive Blender GUI and are rejected in background mode (`bpy.app.background`) → render instead in headless runs; never treat an unavailable screenshot as a successful visual check.
 - **Quad View screenshot shows all four quadrants when one view is expected** — `get_screenshot_of_area_as_image({ area_ui_type: "VIEW_3D" })` captures the whole area including every quadrant → toggle Quad View off for single-view captures, or render through the camera instead.
 - **`bpy.ops.screen.region_quadview()` fails from code** — the operator needs window/area/region context → call it with `bpy.context.temp_override(window=win, area=area, region=window_region)`; a successful toggle returns `{'FINISHED'}`.

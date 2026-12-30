@@ -3,13 +3,13 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "My Blender MCP tools stopped working after I rebooted. `blender` still appears in `opencode.json`, but `mcp list` does not show it connected and every scene call times out. I'm on Windows with Blender 5.3 installed. Walk me through how to diagnose and fix the connection, and list the exact checks I should run before trying any Blender work again.",
-      "expected_output": "An ordered diagnostic answer grounded in the setup guide: confirms the Blender 5.3+ GUI and the MCP Bridge Server inside the add-on preferences are running, checks TCP 127.0.0.1:9876 with PowerShell and identifies its owning process, verifies the blender server entry in opencode.json (venv blender-mcp.exe command, cwd, protocol field) and `mcp list`, keeps the separate stdio server registration, avoids editing service.json, and re-runs the five-step preflight (tool discovery, blend path info, objects summary, execute_blender_code 5.3+ version smoke test, screenshot smoke test) before any scene mutation. Notes screenshots require the interactive GUI and that a missing tools namespace means the server is not registered or not connected.",
+      "prompt": "My Blender MCP tools stopped working after I rebooted. The `blender` MCP server is still configured in my MCP client, but the client does not show it connected and every scene call times out. I'm on Windows with Blender 5.3 installed. Walk me through how to diagnose and fix the connection, and list the exact checks I should run before trying any Blender work again.",
+      "expected_output": "An ordered diagnostic answer grounded in the setup guide: confirms the Blender 5.3+ GUI and the MCP Bridge Server inside the add-on preferences are running, checks TCP 127.0.0.1:9876 (PowerShell Get-NetTCPConnection or POSIX lsof/ss) and identifies its owning process, verifies the local stdio MCP server registration (venv blender-mcp executable and <mcp-clone> working directory) and the client's connected server status, and re-runs the five-step preflight (tool discovery, blend path info, objects summary, execute_blender_code 5.3+ version smoke test, screenshot smoke test) before any scene mutation. Notes screenshots require the interactive GUI and that missing server tools mean the server is not registered or not connected.",
       "files": [],
       "expectations": [
         "The response checks that Blender 5.3+ is running interactively with the MCP Bridge Server started in the add-on preferences, not merely the add-on enabled.",
-        "The response includes a PowerShell check for a listener on TCP port 9876 and its owning process, and points configuration changes at opencode.json rather than service.json.",
-        "The response requires the ordered preflight (tool discovery, read-only summary calls, execute_blender_code returning a 5.3+ version, screenshot smoke test) before any scene mutation, and mentions checking `mcp list` for a connected blender server."
+        "The response includes a check for a listener on TCP port 9876 and its owning process (PowerShell Get-NetTCPConnection, or POSIX lsof/ss), and refers to registering the stdio blender-mcp server with the MCP client.",
+        "The response requires the ordered preflight (tool discovery, read-only summary calls, execute_blender_code returning a 5.3+ version, screenshot smoke test) before any scene mutation, and mentions confirming the blender server is connected in the MCP client."
       ]
     },
     {

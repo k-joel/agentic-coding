@@ -479,7 +479,7 @@ Color temperature reference for direct RGB or `use_temperature`:
 |---|---|---|---|
 | [`../scripts/turntable.py`](../scripts/turntable.py) | `objects` (names), `rig` (`studio`\|`hdri`\|`both`, default `studio`), `hdri` (path for `hdri`/`both`), `hdri_strength`, `frames` (default 120), `lens` (default 85), `backdrop`, `elevation` (default 15); CLI adds `--save` | Fits a camera to the subject bounding sphere, builds a light rig and optional HDRI world, optional beveled backdrop, and orbits camera/lights/backdrop on a pivot around the fixed asset | `ok`, `camera`, `lens`, `distance`, `lights`, `frames`, `pivot`, `collection`, `note`, plus `saved` when CLI `--save` is used |
 
-- **MCP** (inside `execute_blender_code`; replace `<skill-dir>` with the installed `blender-uber-guide` folder):
+- **MCP** (inside `execute_blender_code`):
 
 ```python
 import sys

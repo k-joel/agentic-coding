@@ -581,7 +581,7 @@ Call from MCP via `sys.path.insert(0, r"<skill-dir>/scripts"); import <name>; <n
 |---|---|---|---|
 | `../scripts/apply_stack.py` | Builds or replaces the hard-surface stack: optional Booleans (all presets, including `subd`) → Bevel → Weighted Normal (`midpoly`/`render`) or support Bevel → Subdivision → Smooth by Angle (`subd`), optional Triangulate, optional apply; reports `bevel_width`, `tris_base`, `tris_final`, `stack`, `applied` per object | `apply_stack.run(objects=[...], cutters=[...], preset="midpoly", width=0.003, segments=3, angle=30.0, solver="EXACT", operation="DIFFERENCE", triangulate=False, apply=False)` | `python ../scripts/run_in_blender.py --blend blockout.blend --tool apply_stack -- --objects GEO-housing --preset midpoly --width 0.003 --segments 3 --cutters CUT-vent --solver EXACT --save detailed.blend` |
 
-**MCP call** (wrap in `String.raw` and pass as `code` to `tools.blender.execute_blender_code`; see [setup-guide.md](setup-guide.md)):
+**MCP call** (send this Python source to the `execute_blender_code` MCP tool; see [core-workflow-guide.md](core-workflow-guide.md)):
 
 ```python
 import sys

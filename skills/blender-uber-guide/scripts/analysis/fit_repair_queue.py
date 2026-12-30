@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
+"""Build a prioritized alignment repair queue from fit and texture/lighting validation reports."""
 from __future__ import annotations
 import argparse, json
 from pathlib import Path
 
 def load(path):
-    return json.load(open(path))
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
 
 def item(id, stage, view, failure, delta, action, scope, group, blocked, gate):
     return {'id':id,'stage':stage,'view_scope':view,'failure':failure,'measured_delta':delta,'proposed_action':action,'write_scope':scope,'parallel_group':group,'blocked_by':blocked,'acceptance_gate':gate}
 
 def main():
-    ap=argparse.ArgumentParser()
-    ap.add_argument('--fit-report', required=True)
-    ap.add_argument('--texture-lighting-report')
-    ap.add_argument('--out', required=True)
-    ap.add_argument('--method-md')
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--fit-report', required=True, help='multiview fit report JSON')
+    ap.add_argument('--texture-lighting-report', help='optional texture/lighting comparison report JSON')
+    ap.add_argument('--out', required=True, help='output fit_repair_queue JSON path')
+    ap.add_argument('--method-md', help='optional Markdown repair-method report path')
     args=ap.parse_args()
     fit=load(args.fit_report)
     tex=load(args.texture_lighting_report) if args.texture_lighting_report else None

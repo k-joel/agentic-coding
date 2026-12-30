@@ -155,7 +155,7 @@ Paths beginning with `//` resolve beside the input `.blend`; use absolute paths 
 
 ## Track and Solve a Camera
 
-**Live-only caveat:** `track_camera.py` is **excluded from the runner catalog** (`run_in_blender.py` skips `run_in_blender` and `track_camera`). `python ../scripts/run_in_blender.py --tool track_camera -- ...` returns `Unknown headless tool 'track_camera'`, and running the file directly emits an error starting `track_camera needs a live session with a window` (background mode raises instead). Clip Editor motion-tracking operators need a real Blender window: import `track_camera` inside the live GUI session, or call `run()` from `execute_blender_code` in the MCP Code Mode. Never invoke it through the headless runner or `blender -b -P`.
+**Live-only caveat:** `track_camera.py` is **excluded from the runner catalog** (`run_in_blender.py` skips `run_in_blender` and `track_camera`). `python ../scripts/run_in_blender.py --tool track_camera -- ...` returns `Unknown headless tool 'track_camera'`, and running the file directly emits an error starting `track_camera needs a live session with a window` (background mode raises instead). Clip Editor motion-tracking operators need a real Blender window: import `track_camera` inside the live GUI session, or call `run()` from a live `execute_blender_code` call. Never invoke it through the headless runner or `blender -b -P`.
 
 **Work on a copy first.** The helper mutates the movie clip's tracking state, deletes short and high-error tracks, temporarily switches the largest window area to a Clip Editor (restored in `finally`), and with `setup_scene=True` changes the scene's frame range and adds a solved camera, constraint and clip background.
 

@@ -38,21 +38,7 @@ status = bpy.ops.render.render(write_still=True)
 result = {"status": sorted(status), "exists": os.path.exists(scene.render.filepath), "file": scene.render.filepath}
 ```
 
-The same call from OpenCode Code Mode wraps the Python in `String.raw` so backslashes survive:
-
-```js
-const code = String.raw`
-import bpy, os
-scene = bpy.context.scene
-scene.camera = scene.camera or next((o for o in bpy.data.objects if o.type == "CAMERA"), None)
-if scene.camera is None:
-    raise RuntimeError("No camera in scene — add one before rendering")
-scene.render.filepath = r"D:\renders\out.png"
-bpy.ops.render.render(write_still=True)
-result = {"exists": os.path.exists(scene.render.filepath)}
-`;
-return await tools.blender.execute_blender_code({ code });
-```
+Send this Python source to `execute_blender_code` as top-level Python that assigns `result`; preserve backslashes across the transport (see [core-workflow-guide.md](./core-workflow-guide.md#tool-contract)).
 
 Contract rules:
 

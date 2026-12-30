@@ -38,7 +38,7 @@ Never run `batch_process` inside the live Blender GUI or MCP session. It is back
 | `../scripts/qa_check.py` | Background or live MCP | Typical `--op script` target; returns `pass`, `errors`, `warnings` |
 | `../scripts/check_export.py` | Background | Re-import verification of a converted/exported file |
 
-`<skill-dir>` below is the installed skill root (the folder containing `SKILL.md`); from `references/` the launcher is `../scripts/run_in_blender.py`. Discover the tool and its exact options first:
+From `references/` the launcher is `../scripts/run_in_blender.py`. Discover the tool and its exact options first:
 
 ```bash
 python <skill-dir>/scripts/run_in_blender.py --list

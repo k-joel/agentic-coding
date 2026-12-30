@@ -23,7 +23,7 @@ Pairs with [core-workflow-guide.md](core-workflow-guide.md) for the `execute_ble
 
 ## Preflight
 
-1. **Connection:** if the `blender` MCP namespace is missing or failing, run [setup-guide.md](setup-guide.md) first. Wrap Python sent to `tools.blender.execute_blender_code` in `String.raw`, and assign `result` at top level (no `return`).
+1. **Connection:** if the `blender` MCP server or its tools are missing or failing, run [setup-guide.md](setup-guide.md) first. Send Python to the `execute_blender_code` MCP tool with `result` assigned at top level (no `return`); see [core-workflow-guide.md](core-workflow-guide.md#tool-contract).
 2. **Read the scene first:** `env_report` reports `camera`, `units.scale_length`, `engine`, `frame_range`/`fps`, view transform/look, and `objects`. Weather presets assume meter-scale units and use the active scene camera.
 3. **Decide the key side before touching exposure:** know which side of the subject gets the key and where the viewer must still read detail. Check the active camera, horizon, world, existing practical lamps, color management, and compositor.
 4. **Preserve the original:** work on a copy so the original world and color settings stay available. If the sky is already approved, keep it and start with the precipitation or surface layer. Never reset a user's live scene.
@@ -53,9 +53,9 @@ For a storm, establish the world before layering precipitation and lightning. Gr
 | `../scripts/lightning.py` | Keyed multi-stroke sun flash, branching emissive bolt, optional world sky flash | `flashes, frames, strokes, at, distance, height, strength, bolt, sky, seed` (`--no-bolt`, `--no-sky`) |
 | `../scripts/env_report.py` | Read-only version/units/camera/fps/settings | `limit, match` |
 
-- **MCP pattern:** `sys.path.insert(0, r"<skill-dir>/scripts"); import scene_mood; result = scene_mood.run(time="golden", fog_visibility=300)` (`<skill-dir>` is the installed `blender-uber-guide` skill directory). Each `run()` returns a JSON-serializable dict with `ok: true` and raises `ValueError`/`KeyError` on invalid input.
+- **MCP pattern:** `sys.path.insert(0, r"<skill-dir>/scripts"); import scene_mood; result = scene_mood.run(time="golden", fog_visibility=300)`. Each `run()` returns a JSON-serializable dict with `ok: true` and raises `ValueError`/`KeyError` on invalid input.
 - **Headless pattern:** `python ../scripts/run_in_blender.py [--empty | --blend IN.blend] --tool <name> -- <flags> [--save out.blend]`. `--tool NAME -- --help` prints the option schema. Chain saved outputs: each command reads the previous `.blend` and saves the next.
-- **`--save` is CLI-only:** `bx.cli` pops `save` and calls `bpy.ops.wm.save_as_mainfile` only when `ok` is true. From MCP, `save=` is ignored; save explicitly with `bpy.ops.wm.save_as_mainfile(filepath=r"C:\out\night.blend", check_existing=False)`.
+- **Saving from MCP:** `--save` is CLI-only and `save=` must not be passed to `run()` ([core-workflow-guide.md](core-workflow-guide.md#runner-flags-and-exit-codes)); call `bpy.ops.wm.save_as_mainfile(filepath=..., check_existing=False)` explicitly.
 - **Path convention:** `//name` is blend-relative; other relative paths resolve from the process working directory. `--objects` omitted means selected meshes, else all visible meshes — pass explicit names.
 - **Ownership:** re-runs replace only owned generated data: `scene_mood` → `ENV_Mood` collection, `ENV_World`, `ENV_Grade`; `precipitation` → `ENV_Weather_<Type>`, its material, `<Type>_Ground`; `lightning` → `ENV_Storm_*`. `surface_weather` records originals on materials (`env_weather`) and `--remove` restores them. Non-owned blocks with reserved names cause errors or are preserved.
 
@@ -511,7 +511,7 @@ Check vertex-color interpolation on coarse surfaces: large faces smear puddle/sn
 - **Ash:** flat flakes, slow tumbling fall, dark grey; post-fire or volcanic mood.
 - **Embers:** emissive orange (strength 10–50), rising and swaying, short-lived. Pair with bloom (`scene_mood` grade) and a warm point light near the fire.
 
-### Lightning
+### Lightning values
 
 - A flash is 3–4 return strokes ≈ 40–60 ms apart, 0.2–0.5 s total; the bolt channel shows a bright core with glow.
 - Cloud-to-ground bolts start at the cloud base (1–3 km up). Branches fork downward.
@@ -549,4 +549,4 @@ Check vertex-color interpolation on coarse surfaces: large faces smear puddle/sn
 - **Exported rain/snow geometry bloats the engine asset** — precipitation is runtime particle work → never export the particle objects as geometry; export masks, vertex colors, snow shells, or flipbook atlases and recreate particles in the engine.
 - **Lightning breaks an existing world animation or sky flash is missing** — `lightning` keys Background `Strength` only when it is unlinked and skips linked inputs; without `--no-sky` it can key the world when unlinked → pass `--no-sky` whenever the world or its animation must stay untouched; re-check `sky_flash` in the report.
 - **Lightning flash is too weak, too strong, or reads as a strobe** — with an owned `scene_mood` SUN-type key (Sun or Moon), flash base = `max(key_energy × 2.5, 1.0) × strength`; with no key it is `2.0 × strength` (a low-energy Sun under heavy overcast still counts as a key and uses the `1.0` floor); more than 1–3 flashes reads as a strobe → establish `scene_mood` first, tune `--strength`, keep 1–3 flashes per shot with 3–4 strokes 40–60 ms apart, and review the frame before, at, and after the hit.
-- **MCP edits vanish after a tool run** — `--save` is CLI-only and `save=` in `run()` is ignored → call `bpy.ops.wm.save_as_mainfile(filepath=..., check_existing=False)` explicitly after MCP runs on a copy.
+- **MCP edits vanish after a tool run** — saving is separate and `--save` is CLI-only → call `bpy.ops.wm.save_as_mainfile(filepath=..., check_existing=False)` explicitly after MCP runs on a copy (see [core-workflow-guide.md](core-workflow-guide.md#runner-flags-and-exit-codes)).

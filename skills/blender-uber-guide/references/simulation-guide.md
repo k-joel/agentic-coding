@@ -44,8 +44,7 @@ Establish the frame rate, scale, gravity direction, collision thickness and inte
 | Node cloth | `--gn-cloth NAME [--set Name=value ...] [--pin GROUP] [--colliders NAME ...]` |
 | Common | `--frames START END --bake --save out.blend` |
 
-```js
-const code = String.raw`
+```python
 import sys
 sys.path.insert(0, r"<skill-dir>/scripts")
 import sim_setup
@@ -53,11 +52,9 @@ result = sim_setup.run(
     rigid=True, active=["Crate"], passive=["Floor"],
     density=500, frames=[1, 60], bake=True,
 )
-`;
-return await tools.blender.execute_blender_code({ code });
 ```
 
-`<skill-dir>` is the absolute path of the installed `blender-uber-guide` skill directory (the folder that contains `scripts/`). Headless commands below use `../scripts/run_in_blender.py`, so run them from this guide's folder (`references/`). Query flags with `--tool sim_setup -- --help`:
+Headless commands below use `../scripts/run_in_blender.py`, so run them from this guide's folder (`references/`). Query flags with `--tool sim_setup -- --help`:
 
 ```powershell
 python ../scripts/run_in_blender.py --blend props.blend --tool sim_setup -- --rigid --active Crate --passive Floor --density 500 --frames 1 60 --bake --to-keys --save drop.blend
