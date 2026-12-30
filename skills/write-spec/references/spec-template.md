@@ -1,4 +1,4 @@
-# [App / Feature Name] — SPEC
+# [Project / Feature Name] — SPEC
 
 > **Last updated:** YYYY-MM-DD
 
