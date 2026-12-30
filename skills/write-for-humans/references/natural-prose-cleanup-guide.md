@@ -38,7 +38,7 @@ Fix each problem from the source material. If the answer is not there, raise an 
   * After: "It saves time and cuts errors, and it scales."
 * **Drop bold lead-ins** in chat, email, posts and essays. Keep them in reference documents that readers scan.
 * **Break template symmetry.** Let sections differ in shape and length. Delete recaps at the end of sections.
-* **Keep headings plain.** Use sentence case unless the document already uses title case. Remove decorative emojis. Apart from the bold lead-ins allowed above, bold only terms a reader would search for. Remove a heading that holds nothing but other headings.
+* **Keep headings plain.** Use sentence case unless the document already uses title case. Remove decorative emojis from headings. Apart from the bold lead-ins allowed above, bold only terms a reader would search for. Remove a heading that holds nothing but other headings.
 * **Clear work-document clutter.** Split semicolon chains that pack unrelated updates into one line. Cut "Selected because..." notes that only restate the item, and keep those that give a reason. Delete notes that praise the edit itself ("improved tone and neutrality").
 
 **Done when:** no problem above remains, apart from protected content and what the genre allows.
@@ -147,7 +147,7 @@ AI drafts fail in two ways: clipped fragments, and sentences that all run to abo
 * **Default invented names** (*Sarah Chen, Elara Voss,* "Acme"): in your own examples, or where the user says a name is a placeholder, use varied, ordinary names.
 * **Numbers:** In casual and business prose, write quantities as numerals, except at the start of a sentence, in phrases such as "one of", and inside quotations. Doubtful figures are covered under Substance.
 * **Human voice:** In casual notes, internal updates, chat and personal posts, keep contractions, informal asides and rough edges. In every genre, keep the writer's opinions and trade-offs.
-* **Consistency:** Keep each metaphor consistent. If two claims contradict each other, raise an open question.
+* **Consistency:** Keep each metaphor consistent. If two claims contradict each other, fix the contradiction from the source material if it resolves them; otherwise raise an open question.
 
 **Done when:** no problem above remains, apart from protected content, what the genre allows and items raised as open questions.
 
@@ -173,7 +173,7 @@ Both lists apply to every genre.
 
 ## Fiction
 
-Apply "Shape and formatting", "Rhetoric", "Sentences", "Word choice" and "Punctuation and leftovers" to narration. Skip "Substance". In an existing story, leave dialogue wording as written unless the user asks you to change it. Punctuation rules still apply to dialogue.
+Apply "Shape and formatting", "Rhetoric", "Sentences", "Word choice" and "Punctuation and leftovers" to narration. Skip "Substance". In an existing story, leave dialogue wording as written, except for the punctuation house-style fixes and changes the user asks for. Punctuation rules still apply to dialogue.
 
 Word-level fixes miss the bigger problems in AI fiction, which are structural:
 
@@ -221,7 +221,7 @@ Each revised sentence must be at least as clear and accurate as the original. If
 
 * **Reread as the intended reader.** Fix any sentence you have to read twice.
 * **Claims:** compare every number, name, quotation and citation with the source material. Open citations if you can. If you cannot, raise an open question saying they were not checked.
-* **Nothing added:** no new facts, causes, actions, statistics or sources.
+* **Nothing invented:** no facts, causes, actions, statistics or sources beyond the source material.
 * **Nothing lost:** every fact, claim, caveat, decision and request survives, apart from name-drops cut under "Word choice".
 * **Protected content:** unchanged.
 * **Voice:** it sounds like this writer, not a generic corporate or influencer voice.
