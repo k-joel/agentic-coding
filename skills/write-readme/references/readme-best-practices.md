@@ -211,7 +211,7 @@ The repository description, website link, topics and social preview are often th
 ## 5. How to generate a README
 
 1. **Define the reader and their first task.** Done when you can finish the sentence "A ___ wants to ___." Also establish the adoption path (individual developer, company or procurement evaluation, or both) and identify the alternatives readers already know.
-2. **If positioning is unclear, test candidate one-liners.** Draft three on different axes (what it does mechanically, what problem it removes, what it lets the reader stop using), choose one with stated trade-offs, and keep it consistent in the summary and repository furniture.
+2. **If positioning is unclear, test candidate one-liners.** Draft three on different axes (what it does mechanically, what problem it removes, what it lets the reader stop using), present their trade-offs and a recommendation, and wait for the user's choice before drafting. Keep the chosen positioning consistent in the summary and repository furniture.
 3. **Collect facts from the project.** Check the agent instructions, existing docs, package manifest, license file, command help output, config and example environment files, examples, tests, releases and common issues. Done when you have the facts for every planned section.
 4. **Draft in the order above,** using the template in section 7.
 5. **Hunt for jargon.** List every term a newcomer would not know, then replace or define each one.
@@ -237,7 +237,7 @@ find and open every linked document before linking it.
 - Verify factual claims against source code, manifests, command help or the changelog before publishing and after behavior changes; remove or downgrade anything unverifiable.
 - Don't copy what goes stale, such as every command option or the current version number. Link to it or let a badge show it.
 - A short, correct README beats a long, outdated one. Start small and add what users ask about.
-- After publishing, useful early signals are support questions per month and download or clone-to-visitor conversion rate. Compare full periods before and after a change and note confounders rather than claiming causality; avoid stars as a success metric because they only rise and cannot show a regression.
+- After publishing, useful early signals are support questions per month and download or clone-to-visitor conversion rate. Compare full periods before and after a change and note confounders rather than claiming causality; avoid stars as a success metric because they are cumulative and noisy rather than a reliable quality signal.
 
 ## 7. Template
 
