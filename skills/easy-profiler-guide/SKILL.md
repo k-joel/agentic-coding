@@ -20,6 +20,10 @@ Detect which line a checkout uses via `profiler::versionName()` vs
 `apiVersionName()` in `easy/profiler.h`, then apply overview §9 before writing
 code against develop.
 
+## Variables
+
+- `<skill-dir>` = The directory containing this SKILL.md (the `easy-profiler-guide` skill directory).
+
 ## Workflow A — Integrate the library
 
 Pick the integration path for the project's build system (details and verified
@@ -151,8 +155,7 @@ macro syntax errors, the 254-level depth limit, long names/values,
 
 ## Scripts
 
-Python 3.8+, **standard library only**. `<skill-dir>` is the directory
-containing this SKILL.md. Full CLI reference, options and schemas:
+Python 3.8+, **standard library only**. Full CLI reference, options and schemas:
 [references/summary-schema.md](references/summary-schema.md).
 
 - **`scripts/prof_summary.py`** — parse a `.prof` into an aggregated summary

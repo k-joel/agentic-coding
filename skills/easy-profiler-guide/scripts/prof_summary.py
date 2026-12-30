@@ -85,7 +85,7 @@ def _decode_value(payload):
 
 
 def parse(path):
-    """Read a v2.x .prof file. Returns (header, threads).
+    """Read a v2.1.x .prof file. Returns (header, threads).
 
     header: dict with version, pid, freq, begin, end, blocks, ndesc, nthreads,
             nbookmarks, bookmarks, to_ns (tick -> ns callable).
@@ -222,6 +222,12 @@ def summarize(h, threads, prof_name):
                 threads=out_threads)
 
 
+def _cell(value):
+    """Escape a value for a Markdown table cell (pipes and line breaks)."""
+    return (str(value).replace('|', '\\|')
+            .replace('\r\n', ' ').replace('\n', ' ').replace('\r', ' '))
+
+
 def _collect_blocks(summary):
     """One row per (thread, block descriptor) for the top-blocks table."""
     rows = []
@@ -245,12 +251,12 @@ def render_report(summary, meta=None, top=20):
     threads = summary.get('threads', [])
     lines = [f"# Profile report — {run.get('prof_file', '?')}", '']
     lines += ['| Field | Value |', '| --- | --- |',
-              f"| Profile file | `{run.get('prof_file', '?')}` |",
+              f"| Profile file | `{_cell(run.get('prof_file', '?'))}` |",
               f"| Capture duration | {run.get('duration_ms', 0.0):,.1f} ms |",
               f"| Process id | {run.get('pid', '?')} |",
               f"| Profiled threads | {len(threads)} |"]
     for key, value in (meta or {}).items():
-        lines.append(f"| {key} | {value} |")
+        lines.append(f"| {_cell(key)} | {_cell(value)} |")
     lines.append('')
 
     lines += ['## Threads', '',
@@ -260,9 +266,10 @@ def render_report(summary, meta=None, top=20):
         blocks = thread.get('blocks', [])
         hot = max(blocks, key=lambda b: b.get('self_ms', 0.0)) if blocks else None
         hot_text = f"{hot['name']} ({hot['self_ms']:,.1f})" if hot else '-'
-        lines.append(f"| `{thread.get('name') or thread.get('id', '?')}` | "
+        thread_label = thread.get('name') or thread.get('id', '?')
+        lines.append(f"| `{_cell(thread_label)}` | "
                      f"{thread.get('profiled_ms', 0.0):,.1f} | "
-                     f"{thread.get('blocks_number', 0):,} | {hot_text} |")
+                     f"{thread.get('blocks_number', 0):,} | {_cell(hot_text)} |")
     lines.append('')
 
     lines += [f'## Top {top} blocks by total time', '',
@@ -271,9 +278,9 @@ def render_report(summary, meta=None, top=20):
     rows = _collect_blocks(summary)
     ordered = sorted(rows, key=lambda row: row['total_ms'], reverse=True)
     for row in ordered[:top]:
-        lines.append(f"| `{row['thread_name']}` | `{row['name']}` | {row['calls']:,} | "
-                     f"{row['total_ms']:,.1f} | {row['self_ms']:,.1f} | "
-                     f"{row['pct_of_thread']:.1f} |")
+        lines.append(f"| `{_cell(row['thread_name'])}` | `{_cell(row['name'])}` | "
+                     f"{row['calls']:,} | {row['total_ms']:,.1f} | "
+                     f"{row['self_ms']:,.1f} | {row['pct_of_thread']:.1f} |")
     lines.append('')
 
     lines += ['## Reading notes', '',

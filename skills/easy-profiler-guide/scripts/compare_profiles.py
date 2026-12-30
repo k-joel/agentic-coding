@@ -44,6 +44,12 @@ def fmt(value):
     return f'{value:,.1f}'
 
 
+def escape_cell(value):
+    """Escape a value for a Markdown table cell (pipes and line breaks)."""
+    return (str(value).replace('|', '\\|')
+            .replace('\r\n', ' ').replace('\n', ' ').replace('\r', ' '))
+
+
 def render(before_summary, after_summary, min_ms=1.0, self_time=False):
     before_blocks = aggregate_blocks(before_summary)
     after_blocks = aggregate_blocks(after_summary)
@@ -74,7 +80,12 @@ def render(before_summary, after_summary, min_ms=1.0, self_time=False):
 
     names = set(before_blocks) | set(after_blocks)
     ordered = sorted(
-        names, key=lambda n: before_blocks.get(n, {}).get('total_ms', 0.0), reverse=True
+        names,
+        key=lambda n: (
+            -before_blocks.get(n, {}).get('total_ms', 0.0),
+            -after_blocks.get(n, {}).get('total_ms', 0.0),
+            n,
+        ),
     )
 
     zero = {'calls': 0, 'total_ms': 0.0, 'self_ms': 0.0}
@@ -84,7 +95,7 @@ def render(before_summary, after_summary, min_ms=1.0, self_time=False):
         # Skip blocks that are negligible before and after to keep the table readable.
         if b['total_ms'] < min_ms and a['total_ms'] < min_ms:
             continue
-        label = f'`{name}`'
+        label = f'`{escape_cell(name)}`'
         if name not in before_blocks:
             label += ' **(NEW)**'
         elif name not in after_blocks:

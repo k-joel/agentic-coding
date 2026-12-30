@@ -40,6 +40,7 @@ import compare_profiles  # noqa: E402  (same directory)
 
 SUMMARY_GLOB = 'profile_*.json'
 UNTAGGED_SUMMARY_RE = re.compile(r'^profile_\d{2}(?:-\d{2}){5}(?:-\d+)?\.json$')
+TAG_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 
 
 def log(message):
@@ -61,7 +62,11 @@ def run_capture(command, log_path):
     """Run the command; persist stdout+stderr before anything can fail."""
     log('Running: ' + ' '.join(command))
     started = time.perf_counter()
-    result = subprocess.run(command, capture_output=True, text=True, errors='replace')
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, errors='replace')
+    except OSError as exc:
+        log_path.write_text(f'Failed to launch command: {exc}\n', encoding='utf-8', errors='replace')
+        raise SystemExit(f'profiling run failed to start: {exc}; log: {log_path}')
     elapsed = time.perf_counter() - started
     output = (result.stdout or '') + (result.stderr or '')
     log_path.write_text(output, encoding='utf-8', errors='replace')
@@ -84,12 +89,17 @@ def main(argv):
                         help='the app command after --, optionally containing {prof}')
     args = parser.parse_args(argv)
 
+    if args.tag is not None and not TAG_RE.match(args.tag):
+        raise SystemExit(f'Invalid --tag {args.tag!r}: use only letters, digits, '
+                         "'.', '_' and '-'.")
+
     out_dir = Path(args.out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
 
     if args.list:
         list_profiles(out_dir)
         return 0
+
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     command = args.command
     if command and command[0] == '--':
