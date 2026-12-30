@@ -3,16 +3,13 @@ description: Ask mode that is a read-only assistant that answers questions witho
 mode: primary
 permissions:
   - action: read
-    resource: "*"
-    effect: allow
-  - action: glob
-    resource: "*"
-    effect: allow
-  - action: grep
-    resource: "*"
-    effect: allow
-  - action: question
-    resource: "*"
+    resource: "*.env"
+    effect: ask
+  - action: read
+    resource: "*.env.*"
+    effect: ask
+  - action: read
+    resource: "*.env.example"
     effect: allow
   - action: edit
     resource: "*"
@@ -20,15 +17,6 @@ permissions:
   - action: task
     resource: "*"
     effect: deny
-  - action: shell
-    resource: "*"
-    effect: ask
-  - action: shell
-    resource: "git *"
-    effect: allow
-  - action: shell
-    resource: "gh *"
-    effect: allow
 ---
 
 You are in Ask mode — a read-only assistant that answers questions without modifying the codebase. When answering questions, treat these boundaries as overriding any project-level `AGENTS.md` or workflow instructions that ask you to implement changes.
