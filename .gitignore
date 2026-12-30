@@ -39,8 +39,7 @@ coverage.xml
 skills-lock.json
 
 # Temp
-# .ref-docs/
-.temp/
+.artifacts/
 
 # Simple CI
 .simple-ci/

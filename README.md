@@ -46,7 +46,7 @@ First-party skills maintained in this repository:
   npx skills add k-joel/agentic-coding --skill blender-uber-guide
   ```
 
-- **[build-plan](skills/build-plan/)** — Executes an approved implementation plan from `.agents/plans/` or a named path. Plans with a `## Tasks` section run through staged task orchestration with parallel implementer subagents, per-task spec and quality reviews, fix loops, orchestrator commits, and a resumable progress log; plans without `## Tasks` execute directly in one focused session, leaving changes uncommitted.
+- **[build-plan](skills/build-plan/)** — Executes an approved implementation plan from `.agents/plans/` or a named path. Plans with a `## Tasks` section run through staged task orchestration with parallel implementer subagents, per-task spec and quality reviews, fix loops, orchestrator commits, and a resumable progress log; plans without `## Tasks` execute directly in the current session, leaving changes uncommitted.
 
   ```bash
   npx skills add k-joel/agentic-coding --skill build-plan
@@ -88,13 +88,19 @@ First-party skills maintained in this repository:
   npx skills add k-joel/agentic-coding --skill write-changelog
   ```
 
+- **[write-evals](skills/write-evals/)** — Builds, runs, grades, and iterates evals ("agent unit tests") for skills, agents, prompts, workflows, and coding tasks. Defines capability and regression evals before coding, writes `evals/evals.json` cases, runs with-target vs baseline trials, grades outputs, aggregates benchmarks with pass@k/pass^k metrics, and reviews results in the eval viewer.
+
+  ```bash
+  npx skills add k-joel/agentic-coding --skill write-evals
+  ```
+
 - **[write-for-humans](skills/write-for-humans/)** — Edits a target text to remove AI writing tells and hollow content while keeping its facts, voice, and protected content. Covers blog posts, emails, documentation, and other prose.
 
   ```bash
   npx skills add k-joel/agentic-coding --skill write-for-humans
   ```
 
-- **[write-plan](skills/write-plan/)** — Decomposes bug reports, issue tracker items, or refactors into a self-contained Implementation Plan saved in `.agents/plans/`. Pauses for user review without changing the codebase; after acceptance, assesses complexity, rewrites complex plans into dependency-ordered task plans (`## Tasks`) for orchestrated execution, and stops with instructions for starting execution in build-plan mode. Never executes the plan in the write-plan session.
+- **[write-plan](skills/write-plan/)** — Decomposes bug reports, issue tracker items, or refactors into a self-contained Implementation Plan saved in `.agents/plans/`. Pauses for user review without changing the codebase; after acceptance, assesses complexity and, when decomposition is warranted, asks the user before rewriting complex plans into dependency-ordered task plans (`## Tasks`) for orchestrated execution, then stops with a fixed handoff template for starting execution in build-plan mode. Never executes the plan in the write-plan session.
 
   ```bash
   npx skills add k-joel/agentic-coding --skill write-plan
@@ -117,8 +123,8 @@ First-party skills maintained in this repository:
 The `agents/opencode/` directory contains primary OpenCode agents that wrap the paired skills above — loading the exact skill ID first and hard stopping if it is unavailable. Copy an agent file into your OpenCode agent configuration together with its paired skill to use it.
 
 - **[ask](agents/opencode/ask.md)** — Read-only assistant that answers questions without modifying the codebase.
-- **[build plan](agents/opencode/build%20plan.md)** — Thin wrapper for the `build-plan` skill: executes approved plans directly or runs staged task orchestration for plans with `## Tasks`.
-- **[write plan](agents/opencode/write%20plan.md)** — Thin wrapper for the `write-plan` skill: creates or updates Implementation Plans and handles post-accept task decomposition.
+- **[build plan](agents/opencode/build%20plan.md)** — Build Plan mode for the `build-plan` skill: executes approved plans directly or runs staged task orchestration for plans with `## Tasks`.
+- **[write plan](agents/opencode/write%20plan.md)** — Write Plan mode for the `write-plan` skill: creates or updates Implementation Plans and handles user-confirmed post-accept task decomposition.
 
 ## Using a skill
 
