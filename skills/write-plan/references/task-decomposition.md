@@ -1,30 +1,31 @@
 # Task Decomposition Reference
 
-This reference is loaded from `write-plan/SKILL.md` Phase 7 when an approved direct plan is
-judged complex, or in Phase 5 when updating an existing plan that already contains `## Tasks`.
-The main skill's plan-only boundaries, question-round rules, and decision recording still apply.
-This reference defines the task plan contract consumed by `build-plan`.
+This reference is loaded from `write-plan/SKILL.md` Phase 7 only after the user selects
+`Decompose into Tasks` in the Task Decomposition Gate for an approved direct plan judged complex,
+or in Phase 5 when updating an existing plan that already contains `## Tasks`. The main skill's
+plan-only boundaries, question-round rules, and decision recording still apply. This reference
+defines the task plan contract consumed by `build-plan`.
 
 ## Pre-rewrite checks
 
 1. Re-read the approved plan file and retain its exact approved direct content in the session as
-   `PRE_DECOMPOSITION_PLAN` as the baseline for `Keep direct plan` restoration.
-2. Check for an existing progress log before editing. For `<plan-slug>` (the plan filename
-   without `.md`), define `<root>` as the workspace root: the git repository root in git mode or
-   the current working directory in no-git mode (matching build-plan). Check
-   `<root>/artifacts/<plan-slug>/`, `<root>/.artifacts/<plan-slug>/`, and
-   `<root>/.agents/plans/<plan-slug>/` for `progress.md`; if multiple matches exist, stop and ask
-   the user which workspace to inspect. A completed progress log is one that records the
-   completion summary and final status; it is historical and may proceed, while an in-progress or
-   ambiguous log requires asking the user before editing the plan file. Before editing a plan
-   whose workspace has a completed progress log, tell the user the plan content hash will no
-   longer match and require archiving, renaming, or removing the old workspace (or explicit
-   confirmation to proceed and resolve the mismatch during execution). Never overwrite the
-   progress log.
+   `<pre-decomposition-plan>` as the baseline for `Keep Direct Plan` restoration. If that stored
+   content is unavailable (for example after context loss), reconstruct the direct plan from the
+   task plan and refinements and ask the user to confirm it before writing; if reconstruction is
+   not possible, ask the user for the original approved direct plan.
+2. Check for an existing workspace before editing. Inspect
+   `<workspace-root>/artifacts/<plan-slug>/`, `<workspace-root>/.artifacts/<plan-slug>/`, and
+   `<workspace-root>/.agents/plans/<plan-slug>/` for any existing workspace directory, task
+   artifacts, or `progress.md`. If any match exists — completed, in-progress, or ambiguous — stop
+   and ask the user to resolve every matching workspace by archiving, renaming, or removing it,
+   or to choose a new plan path/slug; do not edit the plan in place until then. A completed
+   progress log is one that records the completion summary and final status; its recorded plan
+   hash will no longer match the edited plan, and an in-progress or ambiguous log cannot safely
+   resume against changed plan content. Never overwrite the progress log or any task artifacts.
 3. If decomposition exposes a material ambiguity (shared-file ownership, task ordering, split
-   boundary, or a path/command that cannot be verified), ask a short question round with the
-   interactive question tool (or the skill's question fallback) before writing. Record confirmed
-   answers in `## Context & Goal` or `## Design & Approach`.
+   boundary, or a path/command that cannot be verified), ask a short question round with
+   `<question>` before writing. Record confirmed answers in `## Context & Goal` or
+   `## Design & Approach`.
 
 ## Task plan structure
 
@@ -111,9 +112,9 @@ template:
 4. **Verify before briefing:** confirm exact file paths, symbols, existing tests, and runnable
    commands before finalizing, following **Verified paths and commands** in **Rewrite rules**.
 
-## Validation before re-approval
+## Validation before Task Plan Review
 
-Before presenting the rewritten task plan for re-approval, confirm:
+Before presenting the rewritten task plan in the Task Plan Review Gate, confirm:
 
 - Every `TASK-XXX` ID is unique and every `Depends On` ID exists in the summary table.
 - The dependency graph is acyclic, and every dependency's Stage number is strictly less than
@@ -133,7 +134,7 @@ Before presenting the rewritten task plan for re-approval, confirm:
   satisfy **Verified paths and commands** in **Rewrite rules**.
 - Any confirmed decomposition decisions from a question round are recorded in the plan.
 
-After validation, return to the `write-plan` Phase 7 re-approval gate.
+After validation, return to the `write-plan` Phase 7 **Task Plan Review Gate**.
 
 ## Updating an existing task plan
 
@@ -144,4 +145,5 @@ using the next zero-padded sequential number after the highest existing ID (for 
 handling in **Pre-rewrite checks** step 2. Update the summary table, briefs, Stage sequence, and
 revalidate. Preserve the existing filename, date, and unrelated sections. If `write-plan` Phase 5
 encounters an existing task plan, it must read this reference before writing; Phase 7 validates
-it after approval instead of converting it.
+it after `Accept Plan` instead of converting it and does not ask the Task Decomposition Gate
+question.
