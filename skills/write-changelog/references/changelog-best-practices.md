@@ -12,16 +12,14 @@ Every instruction here is a requirement unless it says "may", "prefer", "optiona
 4. [Structure and format](#4-structure-and-format)
 5. [Types of changes](#5-types-of-changes)
 6. [Writing good entries](#6-writing-good-entries)
-7. [The Unreleased section and releasing](#7-the-unreleased-section-and-releasing)
+7. [The Unreleased section](#7-the-unreleased-section)
 8. [Versions and dates](#8-versions-and-dates)
 9. [Breaking changes, deprecations, and removals](#9-breaking-changes-deprecations-and-removals)
 10. [Yanked releases and corrections](#10-yanked-releases-and-corrections)
 11. [Large changelogs and monorepos](#11-large-changelogs-and-monorepos)
 12. [Issue links and contributor credit](#12-issue-links-and-contributor-credit)
-13. [Changelogs and release notes](#13-changelogs-and-release-notes)
-14. [Automation and language models](#14-automation-and-language-models)
-15. [Anti-patterns to avoid](#15-anti-patterns-to-avoid)
-16. [Complete example](#16-complete-example)
+13. [Anti-patterns to avoid](#13-anti-patterns-to-avoid)
+14. [Complete example](#14-complete-example)
 
 ---
 
@@ -37,6 +35,27 @@ A change is **notable** when readers would want to know about it: it affects wha
 - **Usually not notable:** whitespace fixes, internal refactors, CI tweaks, and housekeeping.
 
 Deciding what is notable takes human judgment.
+
+### Selecting what to include
+
+Include changes a user can observe:
+
+- New features, endpoints, parameters, commands, or UI capabilities.
+- Changed defaults, limits, timeouts, or error messages users match on.
+- Supported runtime, platform, or engine versions.
+- Observable behavioral side effects of refactors and newly documented behavior.
+- Performance improvements only when backed by a real measurement.
+- Dependency updates only when they matter to users, described by their effect under the appropriate type.
+
+Exclude changes with no user-visible surface:
+
+- Internal refactors without observable effect, architecture notes, internal renames.
+- CI/CD, build/tooling tweaks, lint/format changes, documentation formatting churn, tests, coverage.
+- Development-only dependency bumps.
+- Pre-release fixups, reverts, incremental churn, and fixes for never-released code.
+- Internal issue/PR references, dead links, internal codenames, and raw commit-log dumps.
+
+Judge changes by what the code does, not by file name or directory. Collapse fixup, revert, and follow-up commits into one net outcome. Never invent unverified numbers or performance gains.
 
 ## 2. Guiding principles
 
@@ -54,9 +73,10 @@ A changelog is a plain file in your repository. The convention needs no tool, se
 ## 3. File name and location
 
 - Name the file `CHANGELOG.md`. A predictable name is easy to find. Use it instead of names such as `HISTORY`, `NEWS`, or `RELEASES`.
-- Keep one changelog per project, in the repository. Update an existing `CHANGELOG.md` where it is. Create a new one at the repository root.
-- If the project keeps its history under another name, propose renaming that file rather than starting a second one.
-- For repositories with several projects or components, see [section 11](#11-large-changelogs-and-monorepos).
+- If the target project or component has only an alternate history file (`HISTORY`, `HISTORY.md`, `NEWS`, `NEWS.md`, `RELEASES`, `RELEASES.md`, or `CHANGES.md`) and no `CHANGELOG.md`, ask whether to rename it to `CHANGELOG.md`. If the user declines, stop without creating a second changelog.
+- Resolve the target project or component before scanning. Scan only tracked/project files within that scope (or a walk that honors `.gitignore`), excluding dependency, vendor, build, VCS, and ignored directories such as `node_modules`, `.venv`, `vendor`, `dist`, and `build`. If several project or component files exist and the target is not identified, ask which target to use; do not treat another component's file as globally authoritative.
+- Keep one changelog per project or component, in the repository. For a product made of several parts that keeps a central changelog plus per-component files, follow [section 11](#11-large-changelogs-and-monorepos). Update an existing `CHANGELOG.md` where it is; create a new one at the target's root or the location documented by the project.
+- In `update` mode, never create a second changelog for the same project or component.
 
 When adding a changelog to an existing project, start with an `Unreleased` section and record notable changes from then on. You may also reconstruct past releases from version history.
 
@@ -190,7 +210,7 @@ Use the six types. Add another only if the project's maintainers decide there is
 | Bumped image library | Uploading a very large image no longer crashes the app. | `Fixed` |
 | Rewrote JSON parser | Large JSON files now load three times faster. | `Changed` |
 
-## 7. The Unreleased section and releasing
+## 7. The Unreleased section
 
 Keep `## [Unreleased]` above all version sections, even when it is empty. It collects upcoming changes and shows readers what to expect.
 
@@ -198,21 +218,7 @@ Keep `## [Unreleased]` above all version sections, even when it is empty. It col
 
 - Add notable changes under the right type as they are made.
 - Write a summary for readers, not a record of commits. One commit does not automatically need one entry.
-- Describe the difference from the last release. If an unreleased feature changes again, edit its entry. If a bug is introduced and fixed between two releases, record neither.
-
-### Cutting a release
-
-1. Check that `Unreleased` includes every notable change since the last release and leaves out trivial ones.
-2. Rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`.
-3. Add a new, empty `## [Unreleased]` section above it.
-4. Rename the `[Unreleased]` link definition to `[X.Y.Z]`, and replace `HEAD` in its URL with the new tag.
-5. Add a new `[Unreleased]` definition that compares the new tag with `HEAD`.
-
-For the first release, define `[X.Y.Z]` as a link to its tag instead of a comparison.
-
-For a patch to an older release line, leave `Unreleased` unchanged. Add the version section directly below it, with a link that compares the patch with the version it was built from.
-
-The release is complete when the new version has a heading, date, and link, and, for a release from the main development line, the empty `Unreleased` section compares from the new tag.
+- Describe the difference from the last release. If an unreleased feature changes again, record the final reader-visible outcome in a new entry under its type without rewriting earlier entries. If a bug is introduced and fixed between two releases, record neither.
 
 ## 8. Versions and dates
 
@@ -259,7 +265,7 @@ Put a short upgrade step in the entry itself:
 - **Breaking:** `report` now exits with status 1 when the data file is empty. Update scripts that expect status 0.
 ```
 
-When the steps are long, link to a migration guide or the release notes. A long procedure in the changelog hides what changed.
+When the steps are long, link to a public, reader-facing migration guide or release notes. A long procedure in the changelog hides what changed.
 
 ### Deprecate, then remove
 
@@ -295,7 +301,7 @@ The brackets make the tag easy to notice and to parse. You may add a summary say
 
 ### Correcting past entries
 
-You may improve the changelog after a release, for example to add a forgotten change or an unrecorded breaking change. Consider noting when you did so:
+Correcting a released section is a manual maintainer action outside this skill's update workflow. If a maintainer improves the changelog after a release, for example to add a forgotten change or an unrecorded breaking change, consider noting when it was done:
 
 ```markdown
 ### Removed
@@ -318,14 +324,16 @@ A single file is usually fine, even after many years. If it becomes hard to mana
 
 - **Unrelated projects** in one repository each keep their own changelog.
 - **One product made of several parts** keeps a central changelog and may also keep one per component. The component files hold the detail; the central file summarizes each release, so readers do not have to read every component file.
+- Resolve the target project or component before scanning; other components' changelogs are not conflicts.
 
 ## 12. Issue links and contributor credit
 
 ### Issue and pull request links
 
-Linking to issues or pull requests is optional.
+Linking to public, reader-facing issues or pull requests is optional.
 
 - Link only when it helps the reader, and prefer plain prose to a list of bare `(#1234)` references.
+- Do not link to internal issues, internal documentation, or resources readers cannot access without internal context.
 - Links break when a repository moves, and pull request numbers belong to one host. Tags and commit references stay with the repository, so use those for pointers that must last.
 - Use reference-style links, defined at the bottom of the file with the version links.
 
@@ -340,61 +348,10 @@ Linking to issues or pull requests is optional.
 Crediting contributors is optional, since version history already records who did what. It is a generous way to recognize work, especially in a notable release.
 
 - Keep credit brief.
-- Prefer a name or a profile link to a `@handle`, which belongs to one host.
+- Prefer a public name or profile link to a `@handle`, which belongs to one host.
 - For fuller credits, use a `CONTRIBUTORS` or `AUTHORS` file.
 
-## 13. Changelogs and release notes
-
-They draw on the same material but serve different purposes.
-
-| | Changelog | Release notes |
-| --- | --- | --- |
-| **Covers** | Every notable change in every version | Highlights of one release |
-| **Style** | Plain | Announcement, sometimes promotional |
-| **Lives in** | One file in the repository | A post or release page |
-
-- Treat the changelog as the source, and write release notes from it rather than maintaining two records.
-- At release time, copy the version's section as the first draft. Expand it only if the announcement needs more, such as upgrade steps.
-- You may use a script to extract the section under the `## [X.Y.Z]` heading and create the release.
-
-A code host can generate and store release notes for you. Those notes live in the host's database, so they do not move with your repository. You may use them as a draft or publish releases there for notifications and downloads, but keep `CHANGELOG.md` as the official record.
-
-## 14. Automation and language models
-
-A consistently formatted changelog is easy for tools to read. It needs no separate machine format: write it for people.
-
-### Language models
-
-A language model may draft entries, but **machines draft and humans curate**. A person must review and edit every draft before it is published, because only a person can judge what matters to readers.
-
-Give a drafting tool the same brief you would give a contributor. You may copy this into `AGENTS.md`, `CLAUDE.md`, or whichever instruction file your coding agent reads:
-
-```markdown
-When drafting changelog entries:
-
-- Include only notable changes that matter to users. Do not paste the git log.
-- File each under Added, Changed, Deprecated, Removed, Fixed, or Security.
-- Use plain words, and explain why a change matters when that is not obvious.
-- Begin breaking changes with **Breaking:**.
-- Cut anything not worth reading.
-- Hand the draft to a person for review before it is published.
-```
-
-### Generating from commit messages
-
-Tools can draft a changelog from structured commit messages, such as Conventional Commits. Treat the output as raw material. Many commits do not matter to readers, and one notable change often spans several. A person must still choose what is notable, group it, and rewrite it for the reader.
-
-### Continuous integration
-
-Limit automation to mechanical tasks:
-
-- Moving `Unreleased` entries into a dated version at release time.
-- Checking the file's format.
-- Optionally, reminding contributors that a change may need an entry.
-
-Do not make a changelog edit a required check on every change. It encourages filler entries written only to pass.
-
-## 15. Anti-patterns to avoid
+## 13. Anti-patterns to avoid
 
 | Anti-pattern | Why it hurts | Instead |
 | --- | --- | --- |
@@ -407,7 +364,7 @@ Do not make a changelog edit a required check on every change. It encourages fil
 | Mixed formats | Readers and tools cannot scan reliably. | Keep headings, types, tense, and dates consistent. |
 | Wrong level of detail for the audience | Jargon confuses end users; vagueness frustrates developers. | Write for your readers. |
 
-## 16. Complete example
+## 14. Complete example
 
 This example is for a fictional command-line tool.
 
