@@ -1,6 +1,6 @@
 # Report format
 
-Save the complete report as `<date>-audit-codebase.md`, where `<date>` is the current local date in `YYYY-MM-DD` form. Use the destination rules in [`../SKILL.md`](../SKILL.md).
+Save the complete report in `<output-folder>` using filename `<output-file>` (defined in [`../SKILL.md`](../SKILL.md)).
 
 Use plain English and short, direct sentences. Explain technical terms that a reader new to the repository needs. Keep findings numbered continuously across severity groups so they can be referenced unambiguously. Skip empty severity groups. Include at most 20 main findings, consolidate repeated root causes, and state how many lower-value findings were omitted.
 
@@ -96,7 +96,7 @@ Use plain English and short, direct sentences. Explain technical terms that a re
 
 ## Empty-result case
 
-When no actionable findings survive qualification, use the required filename and include:
+When no actionable findings survive qualification, use the required filename and include the following. On an empty result, Highest-severity risks, Systemic themes, Lean opportunities, Prioritized action plan, and Suggested tracker routing are intentionally omitted:
 
 ```markdown
 # Codebase audit - YYYY-MM-DD

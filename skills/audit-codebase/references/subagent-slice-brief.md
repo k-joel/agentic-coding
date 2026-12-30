@@ -17,6 +17,9 @@ You are auditing ONE seam-bounded slice of a larger repository in **strict read-
 - **Audit Checklist:** [absolute path to the audit checklist file]
 
 ## Shared Vocabulary
+
+This is a self-contained mirror of the vocabulary in `SKILL.md` §3; update both copies together.
+
 - **Module:** an interface and its implementation, at any scale.
 - **Interface:** everything a caller must know, including invariants, ordering, errors, configuration, and performance, not just a type signature.
 - **Seam:** the location of a module's interface, where behavior can be altered without editing that place.
@@ -25,7 +28,7 @@ You are auditing ONE seam-bounded slice of a larger repository in **strict read-
 - **Locality:** the concentration of change, knowledge, bugs, and verification in one place.
 
 ## Mandatory Audit Rules
-1. **Load required skills yourself:** Load the skills listed above before evaluating findings. Never assume you inherited the coordinator's loaded skill context. If a skill is unavailable, apply the matching checks in the audit checklist, including the embedded SOLID checks for `solid`, and note the fallback.
+1. **Load required skills yourself:** Load the skills listed above from those available in your current harness before evaluating findings. Never assume you inherited the coordinator's loaded skill context, and never fetch or install skills from remote registries or the network. If a skill is unavailable, apply the matching checks in the audit checklist, including the embedded SOLID checks for `solid`, and note the fallback.
 2. **Read owned files and apply the checklist:** Read every owned file directly before reporting any finding, then apply all relevant checks and design tests in the audit checklist, including all five SOLID checks, deep-module and seam criteria, expected-load limits, and accepted `shortcut:` limits. Before marking any symbol, option, or file as dead code, search the **entire repository** (including tests, fixtures, config, and string references), not just this slice. Cite only paths, symbols, and line ranges actually read.
 3. **Qualify every finding:** Use only the output fields below. Every finding must describe a concrete input or condition and the resulting failure, degradation, or maintenance cost. Label status accurately, include a proposed verification step, and never claim to have run verification that was only proposed. Count estimated `-lines` / `-deps` savings only when actually counted.
 
