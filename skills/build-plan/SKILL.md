@@ -1,20 +1,19 @@
 ---
 name: build-plan
-description: "Execute an approved implementation plan stored in `.agents/plans/` or at a user-supplied path. Plans with a `## Tasks` section run through staged task orchestration: parallel implementer subagents, per-task spec and quality reviews, fix loops, orchestrator commits, and a resumable progress log. Plans without `## Tasks` execute directly in one focused session. Use when the user invokes /build-plan, approves a plan for execution, or asks to execute, implement, or build an approved plan or task plan. Not for writing or revising plans or choosing a new implementation scope."
+description: "Execute an approved implementation plan stored in `.agents/plans/` or at a user-supplied path. Plans with a `## Tasks` section run through staged task orchestration: parallel implementer subagents, per-task spec and quality reviews, fix loops, orchestrator commits, and a resumable progress log. Plans without `## Tasks` execute directly in the current session. Use when the user invokes /build-plan, approves a plan for execution, or asks to execute, implement, or build an approved plan or task plan. Not for writing or revising plans or choosing a new implementation scope."
 ---
 
 # Build Plan — Execution Mode
 
 Build plan execution mode is active. Execute an approved implementation plan stored under
-`.agents/plans/` (or a plan file the user names). Treat that plan as the approved specification:
+`<plan-folder>` (or a plan file the user names). Treat that plan as the approved specification:
 implement it as written, do not re-plan from scratch, and run its verification steps before
-finishing. Never edit the plan file itself.
+finishing. Never edit the plan file itself. How execution works depends on the plan's shape; see
+**Routing by plan shape** below.
 
-How execution works depends on the plan's shape:
+## Variables
 
-- **Task orchestration:** a plan with a `## Tasks` section runs through staged task orchestration.
-- **Direct execution:** a plan without `## Tasks` runs directly in this session with no subagents,
-  no workspace or progress log, and uncommitted changes.
+- `<plan-folder>` = The directory that holds plan files, defaulting to `.agents/plans`.
 
 ## Locating the plan
 
@@ -22,9 +21,9 @@ Before editing any files or dispatching subagents:
 
 1. **Plan specified:** if the user names a plan path or file, or a plan was written or discussed
    in this session, use that plan's exact path (typically
-   `.agents/plans/<YYYY-MM-DD>-<kebab-case-title>.md`) and re-read it to get the latest saved
+   `<plan-folder>/<YYYY-MM-DD>-<kebab-case-title>.md`) and re-read it to get the latest saved
    version.
-2. **Fresh context, no plan specified:** list the top-level `*.md` files in `.agents/plans/`,
+2. **Fresh context, no plan specified:** list the top-level `*.md` files in `<plan-folder>`,
    ignoring subdirectories, and read the **most recent** plan, sorting by filename date and then
    modification time.
 3. **No plan found:** stop and ask the user for the plan path. Suggest using the `write-plan`
@@ -51,14 +50,8 @@ Use the shared **Direct execution** workflow below.
 
 ## Direct execution
 
-Sanity-check whether the plan can really be implemented, tested, and verified reliably in one
-focused session:
-
-- **Fits one focused session:** execute the plan directly in this session following the steps
-  below.
-- **Too large for one focused session:** stop and tell the user this work needs to be re-planned
-  into tasks using the `write-plan` skill when it is available. Do not invent tasks or ad-hoc
-  subtasks, and do not start editing.
+Execute the plan directly in this session following the steps below. Build the plan as written;
+do not assess its size or complexity and do not send it back for decomposition.
 
 ### Preflight checks
 
@@ -124,11 +117,11 @@ observations or concerns dismissed with evidence). Do not start unrelated work.
 - **Stop conditions:** stop and ask the user (or stop and report, where noted) only for: an
   irreversible or destructive operation; a security-sensitive action; a side effect outside the
   workspace that normally requires consent (merge, push to a shared branch, publish); a missing
-  plan; a direct plan too large for one focused session or unusable because its goal, steps, or
-  verification are missing; a missing or unreadable orchestration reference; a changed or
-  mismatched plan/progress log; ambiguous workspace matches; no unique safe execution order; a
-  resume state with no safe next action; no implementation-capable subagent for orchestrated
-  execution; or a verification check still failing after the allowed fix rounds. These
+  plan; a direct plan unusable because its goal, steps, or verification are missing; a missing or
+  unreadable orchestration reference; a changed or mismatched plan/progress log; ambiguous
+  workspace matches; no unique safe execution order; a resume state with no safe next action; no
+  implementation-capable subagent for orchestrated execution; or a verification check still
+  failing after the allowed fix rounds. These
   conditions, together with the preflight and verification rules in this skill and the
   orchestration reference, are the only reasons to halt a run.
 

@@ -33,17 +33,19 @@ All durable task state lives in a plan workspace, never in the plan file.
 - `<root>` is the workspace root: the git repository root in git mode and the current working
   directory in no-git mode. Resolve the paths below relative to it.
 - Before creating a workspace, check `<root>/artifacts/<plan-slug>/`,
-  `<root>/.artifacts/<plan-slug>/`, and `<root>/.agents/plans/<plan-slug>/` for an existing
+  `<root>/.artifacts/<plan-slug>/`, and `<root>/<plan-folder>/<plan-slug>/` for an existing
   workspace or progress log. Resume a unique match even when another root has higher
-  new-workspace precedence. If multiple matches exist, stop and ask the user which one to use.
+  new-workspace precedence. If multiple matches exist, stop and ask the user to archive, rename,
+  or remove all but the intended workspace before proceeding; do not proceed while matches are
+  ambiguous.
 - If no workspace exists, `<workspace>` is `<workspace-root>/<plan-slug>/`, where
   `<workspace-root>` is resolved in this order:
   1. `<root>/artifacts/` if that directory already exists;
   2. otherwise `<root>/.artifacts/` if that directory already exists (if both exist, use
      `artifacts/`);
-  3. otherwise `<root>/.agents/plans/` (create `.agents/plans/<plan-slug>/`).
+  3. otherwise `<root>/<plan-folder>/` (create `<plan-folder>/<plan-slug>/`).
 - Never create `artifacts/` or `.artifacts/` just to hold the workspace. Fall back to
-  `.agents/plans/<plan-slug>/` when neither exists.
+  `<plan-folder>/<plan-slug>/` when neither exists.
 
 ### Layout
 
@@ -61,8 +63,10 @@ Use the task's ID lowercased in filenames (`TASK-001` → `task-001-...`).
   for pre-existing dirty files.
 - `snapshots/task-001/round-<n>/`: copies of the task's reviewed files after review round `n`.
   The next fix round's re-review is diffed from the previous snapshot.
+- `snapshots/verification-fix/baseline/`: pre-fix copies of files the verification fixer may
+  touch, used to build no-git diffs for verification-fix changes.
 - `snapshots/final-fix/baseline/`: pre-final-fix copies of files the final fixer may touch, used
-  in no-git mode.
+  in no-git mode and for touched pre-existing dirty files in git mode.
 - `final-review-<base>-<head>.md` (use `final-review-baseline-current.md` in no-git mode):
   initial whole-plan review package.
 - `final-review-report.md`: initial final reviewer report.
@@ -79,7 +83,10 @@ Create `<workspace>/progress.md` before dispatching anything. Its first line is:
 
 Record a deterministic content hash of the plan, including the algorithm and value, immediately
 after the first line. Recompute that hash before resuming. If the plan path or hash differs, stop
-and ask the user how to proceed without overwriting the progress log or any task artifacts.
+and ask the user which recovery to apply, without overwriting the progress log or any task
+artifacts: restore the plan to the recorded path and content hash and resume; archive, rename, or
+remove the existing workspace and start a fresh run against the current plan; or point to a
+different plan path. Do not continue until the user chooses one.
 
 The progress log is the recovery map. After compaction or resume, trust the progress log and
 git history over memory. Record at least:
@@ -131,8 +138,6 @@ matches, resume it:
 
 ## Orchestration rules
 
-The main skill's continuity, decision, and stop-condition rules still apply. In addition:
-
 - **No self-fixing during orchestrated execution:** the orchestrator never edits source code,
   tests, or config to fix findings. Delegate all fixes to implementer subagents. Orchestrator
   edits are limited to workspace artifacts and the progress log, plus git index and commit
@@ -167,6 +172,14 @@ The main skill's continuity, decision, and stop-condition rules still apply. In 
 
 ## Start-up checks (orchestrated execution)
 
+**Expected task-plan layout:** a `## Tasks` section with a `### Task Dependency Summary` table
+(task ID, Stage, Depends On for each task), one self-contained brief per task carrying Stage and
+Depends On metadata, and closing sections after the briefs including the Verification Plan; the
+plan also carries the shared context (Context & Goal, Design & Approach, Affected Files,
+Risks / Edge Cases). If a `## Tasks` plan does not match this layout — for example, it lacks the
+dependency summary table, brief Stage/Depends On metadata, or goal/design/verification context —
+stop and ask the user how to proceed instead of guessing stages or editing files.
+
 Before the first edit or dispatch:
 
 1. **Detect git mode.**
@@ -195,8 +208,10 @@ Before the first edit or dispatch:
    - one row for every task checking its own text for self-consistency (files it creates versus
      files it later touches, tests it specifies versus code it specifies);
    - an explicit check that no two briefs in the same Stage touch the same files or rely on
-     test/build commands that share mutable resources (build outputs, caches, databases, ports,
-     snapshots).
+     task-level test/build commands that share mutable resources (build outputs, caches,
+     databases, ports, snapshots). Do not treat the shared read-only Verification Plan context
+     copied into every brief as a per-task command; only each task's own acceptance checks and
+     covering tests count for this check.
    Decide every discrepancy or conflict before dispatch, using the plan's approved goal, design
    constraints, and acceptance criteria as the binding authority and the plan text as their
    argument. Record the decision or a clean scan. Stop and ask the user if no unique safe
@@ -224,8 +239,10 @@ files or mutable test/build resources overlap, follow that decision and record i
 
 For each `TASK-XXX` in the current Stage, write `<workspace>/task-xxx-brief.md`. It contains the
 task's full brief from the plan plus the shared plan context that binds it: Context / Goal,
-Design & Approach constraints, relevant Affected Files, Risks / Edge Cases, and Verification Plan
-commands. The brief must stand alone so the implementer never needs the whole plan file.
+Design & Approach constraints, relevant Affected Files, Risks / Edge Cases, and the Verification
+Plan as read-only context. Make explicit that the implementer runs only the task's own acceptance
+checks and covering tests; the orchestrator runs the full plan Verification Plan after all
+Stages. The brief must stand alone so the implementer never needs the whole plan file.
 
 ### 2. Dispatch implementers in parallel
 
@@ -246,12 +263,14 @@ Every implementer dispatch prompt must include:
 - **No subagents:** do all work directly; never spawn helper subagents and never spawn a
   reviewer. Review is dispatched by the orchestrator after the report.
 - **Work:** implement exactly the brief. Write the tests required by the brief or plan, follow
-  TDD when the brief or plan requires it, run focused tests while iterating, and run the
-  covering suite once before reporting. Run a self-review of the complete diff for spec
-  compliance against the plan, correctness/quality (error handling, edge cases, YAGNI, scope
-  discipline, existing patterns), and test hygiene (tests verify behavior, coverage is
-  sufficient, output is pristine). Include new and deleted files, and fix any issues found
-  before reporting.
+  TDD when the brief or plan requires it, run focused tests while iterating, and run the task's
+  acceptance checks and covering suite once before reporting. Do not run the plan's full
+  Verification Plan unless the brief explicitly requires a command as part of this task; the
+  orchestrator runs the full plan Verification Plan after all Stages. Run a self-review of the
+  complete diff for spec compliance against the plan, correctness/quality (error handling, edge
+  cases, YAGNI, scope discipline, existing patterns), and test hygiene (tests verify behavior,
+  coverage is sufficient, output is pristine). Include new and deleted files, and fix any issues
+  found before reporting.
 - **Escalation:** if anything is unclear before or during work, ask or stop rather than guess.
   Report `BLOCKED` or `NEEDS_CONTEXT` with specifics instead of producing uncertain work; use
   `DONE_WITH_CONCERNS` if complete but with doubts. Stop and escalate when a task requires
@@ -429,7 +448,9 @@ After every Stage is complete:
    plan's Verification Plan) and run every check they name, comparing every result with its
    expected outcome. If a check fails, dispatch a fresh implementation-capable subagent with the
    full failure details and the same implementer rules, directing its report to
-   `<workspace>/verification-fix-report.md` (append on later attempts). In git mode the
+   `<workspace>/verification-fix-report.md` (append on later attempts). Before dispatch in no-git
+   mode, save pre-fix copies of the target files it may touch to
+   `snapshots/verification-fix/baseline/` (preserve existing snapshots). In git mode the
    orchestrator commits its changed files as a separate fix commit, excluding pre-existing dirty
    files; any touched pre-existing dirty file stays uncommitted and is diffed against its pre-run
    snapshot in `snapshots/pre-run/`. Record the verification and commit in the progress log and
@@ -444,9 +465,10 @@ After every Stage is complete:
    snapshot diffs for every task- or verification-fix-owned change left uncommitted, diffing each
    touched pre-existing dirty file against its pre-run snapshot in `snapshots/pre-run/` so
    unrelated pre-existing content is excluded. In no-git mode, diff each task-touched file from
-   its earliest baseline snapshot across all tasks to its current state, including new and
-   deleted files. Append the progress log's deferred-minor lines and deferred findings with their
-   decisions so the final reviewer can triage which must be fixed.
+   its earliest baseline snapshot across all tasks to its current state, and diff every other
+   file changed by a verification fix from `snapshots/verification-fix/baseline/` to its current
+   state, including new and deleted files. Append the progress log's deferred-minor lines and
+   deferred findings with their decisions so the final reviewer can triage which must be fixed.
 3. **Dispatch the final reviewer:** use one fresh read-only review-capable subagent following
    **Capability fallbacks**, with the same review axes, calibration, evidence, and focused-test
    rules as task review, broadened to the whole plan: plan compliance, cross-task integration,
@@ -458,13 +480,14 @@ After every Stage is complete:
    implementation-capable subagent with the complete findings list, never one fixer per finding.
    It follows the same implementer rules, except it writes its report to
    `<workspace>/final-fix-report.md`. Before dispatch, record the pre-fix state: in git mode
-   record `FIX_BASE` (`git rev-parse HEAD`); in no-git mode save copies of the files it may touch
-   to `snapshots/final-fix/baseline/`. In git mode the orchestrator commits its changed files as
-   `final-fix: <summary>` (excluding pre-existing dirty files) and records the commit in the
-   progress log. Then build the single scoped re-review package
+   record `FIX_BASE` (`git rev-parse HEAD`) and save copies of any pre-existing dirty files the
+   final fixer may touch to `snapshots/final-fix/baseline/`; in no-git mode save copies of the
+   files it may touch to `snapshots/final-fix/baseline/`. In git mode the orchestrator commits
+   its changed files as `final-fix: <summary>` (excluding pre-existing dirty files) and records
+   the commit in the progress log. Then build the single scoped re-review package
    `<workspace>/final-review-fix-package.md` with a `-U10` diff from `FIX_BASE` to HEAD in git
-   mode (excluding pre-existing dirty files and diffing any touched pre-existing dirty file
-   against its pre-run snapshot in `snapshots/pre-run/`) or from
+   mode (excluding pre-existing dirty files, except diffing any touched pre-existing dirty file
+   against its pre-fix copy in `snapshots/final-fix/baseline/`) or from
    `snapshots/final-fix/baseline/` to the current files in no-git mode, including new and
    deleted files, and append the commit list and stat. Dispatch exactly **one** fresh read-only
    review-capable subagent with the plan path, complete findings list, `final-fix-report.md`, and
