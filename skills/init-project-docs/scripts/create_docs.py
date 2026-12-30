@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # Create or refresh the standard project docs in docs/ with their canonical headers,
-# and register them in the root AGENTS.md.
+# and register them in the root AGENTS.md. --register-only registers existing docs
+# without modifying them; --dry-run previews planned actions and boundaries without writing.
 #
 # Each stored header is the doc's canonical boilerplate (H1 + preamble + embedded
 # MAINTENANCE GUIDE comment + "---"). New files also receive that doc's empty-state
@@ -118,8 +119,6 @@ ANTI-PATTERNS
 - Using vague qualifiers ("probably", "usually", "various helpers").
 
 EXAMPLE LAYOUT (4-SPACE INDENTED)
-
-    ---
 
     ## 1. Purpose and scope
 
@@ -1001,10 +1000,10 @@ AGENTS_ENTRIES = {
     "arch": "- [docs/ARCH.md](docs/ARCH.md) — the live architecture overview (topology, data flow, domain/data model, component design, testing). **Update requirement:** update it whenever the project's structure, runtime topology, interfaces, schema, or behaviour changes; when the document and the code disagree, the code wins.",
     "decisions": '- [docs/DECISIONS.md](docs/DECISIONS.md) — architecture decision records (ADRs) in compressed form: the "why" behind structural, architectural, and dependency choices. **Update requirement:** read the relevant entry before changing behaviour that looks unusual, and add an entry for every new architectural decision.',
     "glossary": "- [docs/GLOSSARY.md](docs/GLOSSARY.md) — canonical domain terms. **Update requirement:** use its vocabulary in code, docs, and summaries, and add or update entries whenever a project-specific concept, tool, or name is introduced, renamed, or retired.",
-    "issues": "- [docs/ISSUES.md](docs/ISSUES.md) — the ongoing issue tracker. **Update requirement:** add every issue, bug or defect flagged during an LLM session here — even if it is only mentioned in passing in the summary — and delete the entry once it is fixed.",
+    "issues": "- [docs/ISSUES.md](docs/ISSUES.md) — the ongoing issue tracker. **Update requirement:** add every issue, bug or defect flagged during an LLM session here — even if it is only mentioned in passing in the summary — and delete the entry once the fix is completed and verified.",
     "notes": "- [docs/NOTES.md](docs/NOTES.md) — gotchas, watch-outs and oddities. **Update requirement:** add anything a future session needs to know that is not an open issue here, and update or delete notes when the behavior or component they describe changes.",
     "runbook": "- [docs/RUNBOOK.md](docs/RUNBOOK.md) — numbered operator procedures. **Update requirement:** review it each session and update any procedures affected by the work.",
-    "tech-debt": "- [docs/TECH_DEBT.md](docs/TECH_DEBT.md) — architectural debt and code smells. **Update requirement:** add every structural anti-pattern, code duplication, or AI-induced code smell spotted during a session here, and delete the entry once refactored.",
+    "tech-debt": "- [docs/TECH_DEBT.md](docs/TECH_DEBT.md) — the verified technical debt ledger across code, security, architecture, dependency, test, performance, data, documentation, infrastructure, and process. **Update requirement:** record only directly observed, actionable debt that meets the embedded thresholds and evidence rules, and delete the entry only after its remediation is verified by the relevant re-scan or tests.",
     "tools": "- [docs/TOOLS.md](docs/TOOLS.md) — the inventory of development scripts in [tools/](tools/). **Update requirement:** check it before writing any new tool, and update it whenever a tool is created or modified.",
 }
 AGENTS_SKELETON_HEAD = r"""# {name}
@@ -1044,11 +1043,26 @@ def build_parser():
             "separator) to replace the first N lines of an existing doc. --agents "
             "replaces the agent instruction file's lines BEGIN:END with the Project Docs "
             "section while preserving entries for unflagged docs; -1 creates a skeleton file. "
-            "--agents-file PATH targets another file instead of AGENTS.md."
+            "--agents-file PATH targets another file instead of AGENTS.md. "
+            "--register-only with --agents registers existing docs without touching them; "
+            "--dry-run previews planned actions and replacement boundaries without writing."
         ),
     )
     parser.add_argument(
         "--list", action="store_true", help="list existing standard docs in docs/"
+    )
+    parser.add_argument(
+        "--register-only",
+        action="store_true",
+        help="register existing standard docs in the agent instruction file without "
+        "creating or refreshing docs; optionally restrict the set with doc flags "
+        "(requires --agents)",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="validate arguments and print planned create/update actions plus replacement "
+        "boundary lines without writing any files",
     )
     parser.add_argument(
         "--agents",
@@ -1084,6 +1098,15 @@ def _encode(text, eol):
     if eol != "\n":
         text = text.replace("\n", eol)
     return text.encode("utf-8")
+
+
+def _preview_line(line, limit=100):
+    text = line.strip()
+    if not text:
+        return "<blank line>"
+    if len(text) > limit:
+        return text[: limit - 3] + "..."
+    return text
 
 
 def _compose(header, rest, eol):
@@ -1134,12 +1157,23 @@ def _find_subsection(lines, title):
     return None
 
 
+def _doc_flags_in_lines(lines):
+    flags = set()
+    for line in lines or ():
+        for flag, filename, _header in DOCS:
+            if f"docs/{filename}" in line:
+                flags.add(flag)
+    return flags
+
+
 def _agents_block_lines(flagset, preserved=None, extra=(), manual=None):
     preserved = preserved or {}
+    manual_flags = _doc_flags_in_lines(manual)
     entries = []
     for flag, _filename, _header in DOCS:
         if flag in flagset:
-            entries.append(AGENTS_ENTRIES[flag])
+            if flag not in manual_flags:
+                entries.append(AGENTS_ENTRIES[flag])
         elif flag in preserved:
             entries.append(preserved[flag])
     entries.extend(extra)
@@ -1199,8 +1233,7 @@ def _extract_agent_entries(section_lines):
     return preserved, extra, manual
 
 
-def _plan_agents(value, selected, agents_file=AGENTS_FILE):
-    flagset = {flag for flag, _filename, _header, _n in selected}
+def _plan_agents(value, flagset, agents_file=AGENTS_FILE):
     target = agents_file.as_posix()
     if value == "-1":
         if agents_file.exists():
@@ -1217,7 +1250,7 @@ def _plan_agents(value, selected, agents_file=AGENTS_FILE):
         block = _agents_block_lines(flagset)
         head = AGENTS_SKELETON_HEAD.format(name=agents_file.name)
         text = head + "\n".join(block) + "\n\n" + AGENTS_SKELETON_TAIL
-        return (agents_file, _encode(text, "\n"), f"created {target}"), 0
+        return (agents_file, _encode(text, "\n"), f"created {target}", []), 0
     begin_s, sep, end_s = value.partition(":")
     if not sep or not begin_s.isdigit() or not end_s.isdigit():
         print(f"error: --agents expects BEGIN:END or -1, got: {value}", file=sys.stderr)
@@ -1243,6 +1276,19 @@ def _plan_agents(value, selected, agents_file=AGENTS_FILE):
         return None, 1
     existing_section = lines[begin - 1 : end] if end >= begin else []
     preserved, extra, manual = _extract_agent_entries(existing_section)
+    manual_flags = _doc_flags_in_lines(manual)
+    skipped_manual = [
+        filename
+        for flag, filename, _header in DOCS
+        if flag in flagset and flag in manual_flags
+    ]
+    if skipped_manual:
+        names = ", ".join(f"docs/{filename}" for filename in skipped_manual)
+        print(
+            f"note: {names} already listed under Manual Update; kept there and not added "
+            "to Auto Update",
+            file=sys.stderr,
+        )
     if not flagset and not preserved and not extra:
         print(
             "note: no document flags given; the Project Docs section will list no entries",
@@ -1257,11 +1303,27 @@ def _plan_agents(value, selected, agents_file=AGENTS_FILE):
     if after and after[0] != "":
         out.append("")
     out += after
-    if end == begin - 1:
-        message = f"updated {target} (inserted before line {begin})"
-    else:
+    if end >= begin:
+        details = [
+            f"boundary line {begin} (first replaced): {_preview_line(lines[begin - 1])}",
+            f"boundary line {end} (last replaced): {_preview_line(lines[end - 1])}",
+        ]
         message = f"updated {target} (replaced lines {begin}:{end})"
-    return (agents_file, _encode("\n".join(out) + "\n", eol), message), 0
+    else:
+        prev_text = (
+            _preview_line(lines[begin - 2]) if begin > 1 else "<start of file>"
+        )
+        next_text = (
+            _preview_line(lines[begin - 1])
+            if begin - 1 < len(lines)
+            else "<end of file>"
+        )
+        details = [
+            f"insert point line {begin}: between line {begin - 1} ({prev_text}) and "
+            f"line {begin} ({next_text})"
+        ]
+        message = f"updated {target} (inserted before line {begin})"
+    return (agents_file, _encode("\n".join(out) + "\n", eol), message, details), 0
 
 
 def main(argv=None):
@@ -1277,19 +1339,38 @@ def main(argv=None):
     agents_value = args.agents
 
     if args.list:
-        if selected or agents_value is not _ABSENT or agents_file_arg is not None:
+        if (
+            selected
+            or agents_value is not _ABSENT
+            or agents_file_arg is not None
+            or args.register_only
+            or args.dry_run
+        ):
             parser.error(
-                "--list cannot be combined with document flags, --agents, or --agents-file"
+                "--list cannot be combined with document flags, --agents, --agents-file, "
+                "--register-only, or --dry-run"
             )
+        errors = 0
         for _flag, filename, _header, _n in doc_args:
             path = DOCS_DIR / filename
             if path.is_file():
-                count = len(path.read_bytes().decode("utf-8").splitlines())
+                try:
+                    count = len(path.read_bytes().decode("utf-8").splitlines())
+                except UnicodeDecodeError:
+                    print(
+                        f"error: {path.as_posix()} is not valid UTF-8",
+                        file=sys.stderr,
+                    )
+                    errors += 1
+                    continue
                 print(f"{path.as_posix()} ({count} lines)")
-        return 0
+        return 1 if errors else 0
 
     if agents_file_arg is not None and agents_value is _ABSENT:
         parser.error("--agents-file requires --agents")
+
+    if args.register_only and agents_value is _ABSENT:
+        parser.error("--register-only requires --agents")
 
     if not selected and agents_value is _ABSENT:
         parser.error(
@@ -1298,52 +1379,105 @@ def main(argv=None):
 
     plan = []
     errors = 0
-    for flag, filename, header, n in selected:
-        path = DOCS_DIR / filename
-        if not path.is_file():
-            if n is not None:
+    if args.register_only:
+        if any(n is not None for _flag, _filename, _header, n in selected):
+            parser.error(
+                "--register-only does not create or refresh docs; omit line arguments"
+            )
+        if selected:
+            register_flags = set()
+            for flag, filename, _header, _n in selected:
+                path = DOCS_DIR / filename
+                if path.is_file():
+                    register_flags.add(flag)
+                else:
+                    print(
+                        f"error: {path.as_posix()} does not exist; only existing docs "
+                        "can be registered with --register-only",
+                        file=sys.stderr,
+                    )
+                    errors += 1
+        else:
+            register_flags = {
+                flag
+                for flag, filename, _header in DOCS
+                if (DOCS_DIR / filename).is_file()
+            }
+            if not register_flags:
                 print(
-                    f"note: {path.as_posix()} does not exist; ignoring line argument {n}",
+                    f"error: no existing standard docs in {DOCS_DIR.as_posix()} to register",
                     file=sys.stderr,
                 )
-            data = _compose(header + SCAFFOLDS[flag], None, "\n")
-            plan.append((path, data, f"created {path.as_posix()}"))
-            continue
-        if n is None:
-            print(
-                f"error: {path.as_posix()} already exists; pass the line where its header "
-                f"ends, e.g. --{flag} 20 (the first 20 lines are replaced)",
-                file=sys.stderr,
+                errors += 1
+    else:
+        register_flags = {flag for flag, _filename, _header, _n in selected}
+        for flag, filename, header, n in selected:
+            path = DOCS_DIR / filename
+            if not path.is_file():
+                if n is not None:
+                    print(
+                        f"note: {path.as_posix()} does not exist; ignoring line argument {n}",
+                        file=sys.stderr,
+                    )
+                data = _compose(header + SCAFFOLDS[flag], None, "\n")
+                plan.append((path, data, f"created {path.as_posix()}", []))
+                continue
+            if n is None:
+                print(
+                    f"error: {path.as_posix()} already exists; pass the line where its header "
+                    f"ends, e.g. --{flag} 20 (the first 20 lines are replaced)",
+                    file=sys.stderr,
+                )
+                errors += 1
+                continue
+            try:
+                raw = path.read_bytes().decode("utf-8")
+            except UnicodeDecodeError:
+                print(
+                    f"error: {path.as_posix()} is not valid UTF-8",
+                    file=sys.stderr,
+                )
+                errors += 1
+                continue
+            eol = "\r\n" if "\r\n" in raw else "\n"
+            lines = raw.splitlines()
+            if n < 1 or n > len(lines):
+                print(
+                    f"error: --{flag} {n} is out of range: "
+                    f"{path.as_posix()} has {len(lines)} lines",
+                    file=sys.stderr,
+                )
+                errors += 1
+                continue
+            if not _looks_like_header(lines[:n]):
+                print(
+                    f"warning: {path.as_posix()} lines 1..{n} do not look like a generated "
+                    "header (H1, maintenance guide comment, --- separator); double-check N",
+                    file=sys.stderr,
+                )
+            data = _compose(header, lines[n:], eol)
+            details = [
+                f"boundary line {n} (last replaced): {_preview_line(lines[n - 1])}",
+            ]
+            if n < len(lines):
+                details.append(
+                    f"boundary line {n + 1} (first preserved): {_preview_line(lines[n])}"
+                )
+            else:
+                details.append(f"boundary line {n + 1}: <end of file>")
+            plan.append(
+                (
+                    path,
+                    data,
+                    f"updated {path.as_posix()} (replaced {n} lines)",
+                    details,
+                )
             )
-            errors += 1
-            continue
-        try:
-            raw = path.read_bytes().decode("utf-8")
-        except UnicodeDecodeError:
-            print(f"error: {path.as_posix()} is not valid UTF-8", file=sys.stderr)
-            errors += 1
-            continue
-        eol = "\r\n" if "\r\n" in raw else "\n"
-        lines = raw.splitlines()
-        if n < 1 or n > len(lines):
-            print(
-                f"error: --{flag} {n} is out of range: "
-                f"{path.as_posix()} has {len(lines)} lines",
-                file=sys.stderr,
-            )
-            errors += 1
-            continue
-        if not _looks_like_header(lines[:n]):
-            print(
-                f"warning: {path.as_posix()} lines 1..{n} do not look like a generated "
-                "header (H1, maintenance guide comment, --- separator); double-check N",
-                file=sys.stderr,
-            )
-        data = _compose(header, lines[n:], eol)
-        plan.append((path, data, f"updated {path.as_posix()} (replaced {n} lines)"))
 
     if agents_value is not _ABSENT:
-        agents_plan, agents_errors = _plan_agents(agents_value, selected, agents_file)
+        agents_plan, agents_errors = _plan_agents(
+            agents_value, register_flags, agents_file
+        )
         errors += agents_errors
         if agents_plan is not None:
             plan.append(agents_plan)
@@ -1351,7 +1485,20 @@ def main(argv=None):
     if errors:
         return 1
 
-    for path, data, message in plan:
+    if args.dry_run:
+        for _path, _data, message, details in plan:
+            if message.startswith("created "):
+                preview = "would create " + message[len("created ") :]
+            elif message.startswith("updated "):
+                preview = "would update " + message[len("updated ") :]
+            else:
+                preview = message
+            print(f"dry-run: {preview}")
+            for detail in details:
+                print(f"  {detail}")
+        return 0
+
+    for path, data, message, _details in plan:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         print(message)
