@@ -2,15 +2,14 @@
 # Removes the container, the project image, and the per-repo Actions runner.
 # Shared host infrastructure is never touched: Docker Desktop, the headless boot
 # task, C:\deploy\docker-config, cloudflared, sshd, and other runners.
-# Named volumes are preserved unless -RemoveVolumes is passed explicitly.
+# Named volumes are always preserved; delete them only after explicit per-volume user confirmation.
 
 param(
     [Parameter(Mandatory = $true)][string]$ProjectName,
     [string]$ComposeFile,
     [string]$RunnerDir,
     [string]$ServiceName,
-    [string]$RemoveToken,
-    [switch]$RemoveVolumes
+    [string]$RemoveToken
 )
 
 $ErrorActionPreference = 'Continue'
@@ -26,14 +25,26 @@ if (-not $env:DOCKER_CONFIG -and (Test-Path 'C:\deploy\docker-config')) {
 
 Write-Step 'UNINSTALL' "project $ProjectName"
 if ($ComposeFile -and (Test-Path $ComposeFile)) {
-    $downArgs = @('compose', '-f', $ComposeFile, '-p', $ProjectName, 'down', '--rmi', 'local')
-    if ($RemoveVolumes) { $downArgs += '-v' }
-    & docker @downArgs
-    Write-Step 'UNINSTALL' "compose down exit $LASTEXITCODE"
+    & docker compose -f $ComposeFile -p $ProjectName down --rmi local
+    if ($LASTEXITCODE -ne 0) {
+        Write-Output "::error::docker compose down failed with exit code $LASTEXITCODE"
+        exit $LASTEXITCODE
+    }
+    Write-Step 'UNINSTALL' 'compose down complete'
 } else {
-    & docker rm -f $ProjectName 2>&1 | Out-Null
-    & docker rmi -f "$($ProjectName):local" 2>&1 | Out-Null
-    Write-Step 'UNINSTALL' 'removed container and image directly (no compose file)'
+    $rmOutput = & docker rm -f $ProjectName 2>&1
+    $rmExit = $LASTEXITCODE
+    if ($rmExit -ne 0 -and (($rmOutput | Out-String) -notmatch 'No such container')) {
+        Write-Output "::error::docker rm failed with exit code ${rmExit}: $($rmOutput | Out-String)"
+        exit $rmExit
+    }
+    $rmiOutput = & docker rmi -f "$($ProjectName):local" 2>&1
+    $rmiExit = $LASTEXITCODE
+    if ($rmiExit -ne 0 -and (($rmiOutput | Out-String) -notmatch 'No such image')) {
+        Write-Output "::error::docker rmi failed with exit code ${rmiExit}: $($rmiOutput | Out-String)"
+        exit $rmiExit
+    }
+    Write-Step 'UNINSTALL' 'removed container and image directly (or already absent)'
 }
 
 Write-Step 'UNINSTALL' 'list remaining volumes'

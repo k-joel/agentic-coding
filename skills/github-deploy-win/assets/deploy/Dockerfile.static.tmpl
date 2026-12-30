@@ -1,5 +1,5 @@
 # Template for deploy/Dockerfile (static site)
-# Placeholders: <source-dir> <app-port> <health-path>
+# Placeholders: <source-dir> <container-port> <health-path>
 # The unprivileged nginx image runs as non-root and listens on 8080.
 # For an SPA, point <source-dir> at the built output (for example dist/ or build/)
 # or build it in a Node stage first as described in references/stack-detection.md.
@@ -8,8 +8,8 @@ FROM nginxinc/nginx-unprivileged:alpine
 
 COPY <source-dir>/ /usr/share/nginx/html/
 
-RUN printf 'server {\n    listen <app-port>;\n    root /usr/share/nginx/html;\n    index index.html;\n    location / {\n        try_files $uri $uri/ /index.html;\n    }\n}\n' > /etc/nginx/conf.d/default.conf
+RUN printf 'server {\n    listen <container-port>;\n    root /usr/share/nginx/html;\n    index index.html;\n    location / {\n        try_files $uri $uri/ /index.html;\n    }\n}\n' > /etc/nginx/conf.d/default.conf
 
-EXPOSE <app-port>
+EXPOSE <container-port>
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-  CMD wget -q -O /dev/null http://127.0.0.1:<app-port><health-path> || exit 1
+  CMD wget -q -O /dev/null http://127.0.0.1:<container-port><health-path> || exit 1

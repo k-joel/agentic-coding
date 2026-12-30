@@ -24,12 +24,37 @@ Write-Step 'TUNNEL' 'locate cloudflared'
 $exe = Resolve-CloudflaredExe
 if (-not $exe) {
     Write-Step 'TUNNEL' 'not installed, installing'
-    winget install --id Cloudflare.cloudflared -e --accept-package-agreements --accept-source-agreements
-    if ($LASTEXITCODE -ne 0) {
-        Write-Output '::error::cloudflared install failed'
-        exit $LASTEXITCODE
+    $winget = Get-Command winget -ErrorAction SilentlyContinue
+    if ($winget) {
+        & winget install --id Cloudflare.cloudflared -e --accept-package-agreements --accept-source-agreements
+        if ($LASTEXITCODE -ne 0) {
+            Write-Step 'TUNNEL' "winget install failed (exit $LASTEXITCODE), falling back to direct download"
+        }
+        $exe = Resolve-CloudflaredExe
     }
-    $exe = Resolve-CloudflaredExe
+    if (-not $exe) {
+        $target = 'C:\Program Files\cloudflared\cloudflared.exe'
+        New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+        $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/cloudflare/cloudflared/releases/latest' -Headers @{ 'User-Agent' = 'github-deploy-win' }
+        $asset = $release.assets | Where-Object { $_.name -eq 'cloudflared-windows-amd64.exe' } | Select-Object -First 1
+        if (-not $asset) {
+            Write-Output '::error::cloudflared release asset not found'
+            exit 1
+        }
+        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $target
+        if ($asset.digest -like 'sha256:*') {
+            $expected = $asset.digest.Substring(7).ToLower()
+            $actual = (Get-FileHash -Algorithm SHA256 -Path $target).Hash.ToLower()
+            if ($actual -ne $expected) {
+                Remove-Item -Force $target -ErrorAction SilentlyContinue
+                Write-Output '::error::cloudflared SHA-256 mismatch'
+                exit 1
+            }
+        } else {
+            Write-Output '::warning::cloudflared release asset has no SHA-256 digest; relying on HTTPS from GitHub'
+        }
+        $exe = Resolve-CloudflaredExe
+    }
 }
 if (-not $exe) {
     Write-Output '::error::cloudflared executable not found after install'
@@ -44,6 +69,8 @@ if (-not $service) {
         exit 1
     }
     Write-Step 'TUNNEL' 'install service with connector token'
+    # cloudflared service install requires the token as an argument; it is
+    # briefly visible in the process list but never written to a file or log.
     & $exe service install $env:CLOUDFLARED_TUNNEL_TOKEN
     if ($LASTEXITCODE -ne 0) {
         Write-Output '::error::cloudflared service install failed'
@@ -76,13 +103,17 @@ if (-not (Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction Silentl
 
 $keyFile = 'C:\ProgramData\ssh\administrators_authorized_keys'
 if ($env:SSH_PUBLIC_KEY) {
+    $desired = @($env:SSH_PUBLIC_KEY -split "`r?`n" | ForEach-Object { $_.Trim().Trim('"') } |
+        Where-Object { $_ -match '^(ssh-|ecdsa-|sk-)' })
+    if ($desired.Count -eq 0) {
+        Write-Output '::error::SSH_PUBLIC_KEY is set but contains no valid OpenSSH public key lines'
+        exit 1
+    }
     Write-Step 'SSH' "authorize public key in $keyFile"
-    $desired = ($env:SSH_PUBLIC_KEY -split "`r?`n" | ForEach-Object { $_.Trim().Trim('"') } |
-        Where-Object { $_ -match '^(ssh-|ecdsa-)' })
     $existing = @()
     if (Test-Path $keyFile) {
         $existing = Get-Content $keyFile | ForEach-Object { $_.Trim() } | Where-Object { $_ }
-        $existing = $existing | Where-Object { $_ -match '^(ssh-|ecdsa-)' }
+        $existing = $existing | Where-Object { $_ -match '^(ssh-|ecdsa-|sk-)' }
     }
     $merged = @($existing) + @($desired) | Select-Object -Unique
     Set-Content -Path $keyFile -Value ($merged -join "`r`n") -Encoding ASCII

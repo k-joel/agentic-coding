@@ -1,5 +1,5 @@
 # Template for .github/workflows/deploy.yml
-# Placeholders: <default-branch> <project-name> <port> <health-path> <base-images>
+# Placeholders: <default-branch> <project-name> <host-port> <health-path> <base-images>
 # <base-images> is a comma-separated list of FROM images, pulled before compose builds.
 # Rendered by the github-deploy-win skill. Do not copy verbatim.
 
@@ -27,7 +27,7 @@ jobs:
 
     env:
       PROJECT_NAME: <project-name>
-      APP_PORT: "<port>"
+      APP_PORT: "<host-port>"
       HEALTH_PATH: "<health-path>"
       BASE_IMAGES: "<base-images>"
       COMPOSE_FILE: deploy/compose.deploy.yml

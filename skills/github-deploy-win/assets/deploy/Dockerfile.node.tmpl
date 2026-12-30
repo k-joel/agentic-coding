@@ -1,6 +1,7 @@
 # Template for deploy/Dockerfile (Node.js)
-# Placeholders: <source-dir> <start-command> <app-port> <health-path> <volume-paths>
+# Placeholders: <source-dir> <start-command> <container-port> <health-path> <volume-paths>
 # Optional build placeholders: <build-command> (when using the build stage below)
+# <start-command> is a JSON array, for example: ["node", "src/index.js"]
 # Remove the deps stage and toolchain install when package.json has no native modules.
 # Remove the mkdir/chown lines when the app mounts no volume.
 
@@ -35,7 +36,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY <source-dir>/ ./
 RUN mkdir -p <volume-paths> && chown -R node:node <volume-paths>
 USER node
-EXPOSE <app-port>
+EXPOSE <container-port>
 HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:<app-port><health-path>').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:<container-port><health-path>').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD <start-command>

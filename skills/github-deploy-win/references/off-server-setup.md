@@ -1,6 +1,6 @@
 # Off-server setup guide (Registrar, Cloudflare, Tunnel, and GitHub)
 
-Complete these off-server steps before deploying your repository to a remote Windows 11 host with `github-deploy-win`. At the end of this guide, you will have a delegated domain, a Cloudflare Tunnel connector token (`cf_token`), optional Cloudflare Access protection on SSH, a configured SSH client, and a ready GitHub repository.
+Complete these off-server steps before deploying your repository to a remote Windows 11 host with `github-deploy-win`. At the end of this guide, you will have a delegated domain, a Cloudflare Tunnel connector token (`<cf-token>`), optional Cloudflare Access protection on SSH, a configured SSH client, and a ready GitHub repository.
 
 ## Required accounts and links
 
@@ -40,10 +40,10 @@ One Cloudflare Tunnel connector can publish multiple applications across differe
 4. On the environment screen, choose **Windows** and copy the token from the install command shown by Cloudflare:
 
 ```text
-cloudflared.exe service install eyJhIjoi...<token>...
+cloudflared.exe service install eyJhIjoi...
 ```
 
-Save that long `eyJ...` string as your **`cf_token`**. You will pass it to `github-deploy-win`, which stores it in GitHub Actions Secrets (`CLOUDFLARED_TUNNEL_TOKEN`) and configures the server automatically.
+Save that long `eyJ...` string as your **`<cf-token>`**. You will pass it to `github-deploy-win`, which stores it in GitHub Actions Secrets (`CLOUDFLARED_TUNNEL_TOKEN`) and configures the server automatically.
 
 ---
 
@@ -59,10 +59,10 @@ In the same tunnel, open the **Public Hostname** tab and add two routes:
 Keep these three rules in mind:
 
 - **Use `HTTP`, not `HTTPS`, for the web app.** TLS terminates at Cloudflare's edge; the local hop from `cloudflared` to your container speaks plain HTTP.
-- **Use `127.0.0.1`, not `localhost`.** Containers bind to IPv4 loopback (`127.0.0.1:<port>`). Using `localhost` can resolve to IPv6 `::1` first and cause intermittent `502` errors.
+- **Use `127.0.0.1`, not `localhost`.** Containers bind to IPv4 loopback (`127.0.0.1:<host-port>`). Using `localhost` can resolve to IPv6 `::1` first and cause intermittent `502` errors.
 - **Delete conflicting DNS records first.** A hostname cannot have both a standard `A`/`AAAA`/`CNAME` record and a tunnel route. If saving fails with *"An A, AAAA, or CNAME record with that host already exists"*, delete the stale record in **DNS -> Records** and retry.
 
-Cloudflare creates the proxied `<tunnel-uuid>.cfargotunnel.com` CNAME records for both hostnames automatically.
+Cloudflare creates the proxied `cfargotunnel.com` CNAME records for both hostnames automatically.
 
 ---
 
@@ -89,7 +89,7 @@ Use one redirect mechanism only. Do **not** add `www` as a second Public Hostnam
 
 In [Cloudflare Dashboard](https://dash.cloudflare.com) for your zone:
 
-1. **SSL/TLS -> Overview:** set encryption mode to **Full** (or **Flexible**; **Full** works even when the local tunnel target is plain HTTP over loopback, while ensuring edge TLS is enforced).
+1. **SSL/TLS -> Overview:** set encryption mode to **Full** (or **Strict** if applicable). Do not use **Flexible**; the local hop from `cloudflared` to the container is governed by the Tunnel Public Hostname service type (`HTTP`), not this zone setting.
 2. **SSL/TLS -> Edge Certificates:**
    - **Always Use HTTPS:** On
    - **Minimum TLS Version:** `1.2`
@@ -125,7 +125,7 @@ On the Windows/macOS/Linux machine where you run the agent and SSH:
    ```powershell
    ssh-keygen -t ed25519 -C "server-key"
    ```
-3. Add a `ProxyCommand` entry in `~/.ssh/config` (on Windows, `C:\Users\<you>\.ssh\config`, quoting the path if it contains spaces):
+3. Add a `ProxyCommand` entry in `~/.ssh/config` (on Windows, `%USERPROFILE%\.ssh\config`, quoting the path if it contains spaces):
    ```text
    Host ssh.example.com
      ProxyCommand "C:\Program Files\cloudflared\cloudflared.exe" access ssh --hostname %h
@@ -139,12 +139,13 @@ On the Windows/macOS/Linux machine where you run the agent and SSH:
 
 1. Ensure `git` and `gh` CLI are installed and authenticated locally (`gh auth login`).
 2. **Make the repository Private** before using a self-hosted Windows runner with Administrator privileges. Public repositories with self-hosted runners allow pull-request or workflow triggers from external contributors to risk code execution on your host.
-3. Have these five values ready to pass to `github-deploy-win`:
-   - `domain`: for example `www.example.com` (or `example.com`)
-   - `ssh`: for example `ssh.example.com` (plus a direct LAN/public IP if the blank server does not have `sshd` and `cloudflared` running yet)
-   - `user`: Windows Administrator username (for example `Admin`)
-   - `pass`: Windows Administrator password (never committed to git)
-   - `cf_token`: the `eyJ...` Cloudflare Tunnel token from step 2
+3. Have these values ready to pass to `github-deploy-win`:
+   - `<domain>`: canonical public hostname without `www.`, for example `example.com`
+   - `<www-domain>` (optional): `www` hostname that redirects to `<domain>`, for example `www.example.com`
+   - `<ssh-host>`: SSH tunnel hostname, for example `ssh.example.com` (plus `<direct-ip>` if the blank server does not have `sshd` and `cloudflared` running yet)
+   - `<user>`: Windows Administrator username (for example `Admin`)
+   - `<pass>`: Windows Administrator password (never committed to git)
+   - `<cf-token>`: the `eyJ...` Cloudflare Tunnel token from step 2
 
 ---
 
@@ -153,7 +154,7 @@ On the Windows/macOS/Linux machine where you run the agent and SSH:
 Before invoking `github-deploy-win`, confirm:
 
 - [ ] `Resolve-DnsName <domain> -Type NS` returns your Cloudflare nameservers
-- [ ] Tunnel `Public Hostname` includes both `<domain>` -> `HTTP 127.0.0.1:<port>` and `ssh.<domain>` -> `SSH 127.0.0.1:22`
-- [ ] You have the tunnel `cf_token` (`eyJ...`)
+- [ ] Tunnel `Public Hostname` includes both `<domain>` -> `HTTP 127.0.0.1:<host-port>` and `<ssh-host>` -> `SSH 127.0.0.1:22`
+- [ ] You have the tunnel `<cf-token>` (`eyJ...`)
 - [ ] GitHub repository is Private and `gh auth status` succeeds locally
 - [ ] If the Windows 11 remote is completely blank (no `sshd` or `cloudflared` yet), you either have its direct IP or are ready to paste the generated PowerShell bootstrap one-liner once on the remote

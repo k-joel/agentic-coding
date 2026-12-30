@@ -1,6 +1,13 @@
 # Template for deploy/compose.deploy.yml
-# Placeholders: <project-name> <context> <dockerfile> <port> <volumes-service> <volumes-top>
+# Placeholders: <project-name> <context> <dockerfile> <host-port> <container-port> <volumes-service> <volumes-top>
 # <volumes-service> and <volumes-top> are omitted entirely when the app is stateless.
+# Example rendered volume blocks (keep the shown indentation):
+#   services:
+#     app:
+#       volumes:
+#         - data:/app/data
+#   volumes:
+#     data:
 
 name: <project-name>
 
@@ -13,7 +20,7 @@ services:
     container_name: <project-name>
     restart: unless-stopped
     ports:
-      - "127.0.0.1:<port>:<port>"
+      - "127.0.0.1:<host-port>:<container-port>"
 <volumes-service>
     logging:
       driver: json-file

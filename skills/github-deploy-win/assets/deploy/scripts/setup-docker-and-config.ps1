@@ -26,15 +26,42 @@ $identity = ((& whoami) -replace '^.*\\', '')
 $account = "$env:COMPUTERNAME\$identity"
 Write-Step 'DOCKER' "identity $account"
 
-Write-Step 'DOCKER' "check $dockerExe"
-if (-not (Test-Path $dockerExe)) {
-    Write-Step 'DOCKER' 'not installed, installing Docker Desktop'
-    winget install --id Docker.DockerDesktop -e --accept-package-agreements --accept-source-agreements
-    Assert-Exit 'winget install Docker.DockerDesktop'
+function Install-DockerDesktop {
+    $winget = Get-Command winget -ErrorAction SilentlyContinue
+    if ($winget) {
+        & winget install --id Docker.DockerDesktop -e --accept-package-agreements --accept-source-agreements
+        if ($LASTEXITCODE -eq 0 -and (Test-Path $dockerExe)) { return }
+        Write-Step 'DOCKER' "winget install failed (exit $LASTEXITCODE), falling back to direct download"
+    } else {
+        Write-Step 'DOCKER' 'winget not available, falling back to direct download'
+    }
+
+    $installer = Join-Path $env:TEMP 'DockerDesktopInstaller.exe'
+    try {
+        Invoke-WebRequest -Uri 'https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe' -OutFile $installer -ErrorAction Stop
+    } catch {
+        Write-Output "::error::Docker Desktop download failed: $($_.Exception.Message)"
+        exit 1
+    }
+    $signature = Get-AuthenticodeSignature -FilePath $installer
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Docker') {
+        Remove-Item -Force $installer -ErrorAction SilentlyContinue
+        Write-Output "::error::Docker Desktop installer signature verification failed: $($signature.Status)"
+        exit 1
+    }
+    Write-Step 'DOCKER' 'run Docker Desktop installer'
+    Start-Process -FilePath $installer -ArgumentList 'install', '--quiet', '--accept-license' -Wait
+    Remove-Item -Force $installer -ErrorAction SilentlyContinue
     if (-not (Test-Path $dockerExe)) {
         Write-Output '::error::Docker Desktop install finished but docker.exe is still missing'
         exit 1
     }
+}
+
+Write-Step 'DOCKER' "check $dockerExe"
+if (-not (Test-Path $dockerExe)) {
+    Write-Step 'DOCKER' 'not installed, installing Docker Desktop'
+    Install-DockerDesktop
 }
 
 $groupMembers = (Get-LocalGroupMember -Group 'docker-users' -ErrorAction SilentlyContinue).Name
